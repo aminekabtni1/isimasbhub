@@ -7,6 +7,7 @@ import {
   normalizePersonName,
   similarity,
 } from "../src/modules/hr/similarity.ts";
+import { createAttendanceFingerprint } from "../src/modules/hr/attendance-rate-limit.ts";
 
 const members = [
   {
@@ -52,4 +53,24 @@ const svg = await QRCode.toString(
 assert.match(svg, /<svg/);
 assert.match(svg, /<path/);
 
-console.log("Attendance similarity decisions and static QR generation passed.");
+const fingerprintA = createAttendanceFingerprint({
+  token: "a".repeat(64),
+  clientAddress: "192.0.2.10",
+  ieeeId: "00123456",
+});
+const fingerprintB = createAttendanceFingerprint({
+  token: "a".repeat(64),
+  clientAddress: "192.0.2.10",
+  ieeeId: "00999999",
+});
+const fingerprintARepeat = createAttendanceFingerprint({
+  token: "a".repeat(64),
+  clientAddress: "192.0.2.10",
+  ieeeId: "00123456",
+});
+assert.notEqual(fingerprintA, fingerprintB);
+assert.equal(fingerprintA, fingerprintARepeat);
+
+console.log(
+  "Attendance similarity decisions, static QR generation, and per-attendee rate-limit fingerprints passed.",
+);

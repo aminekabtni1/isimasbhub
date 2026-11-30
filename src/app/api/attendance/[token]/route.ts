@@ -1,10 +1,8 @@
-import { createHash } from "node:crypto";
-
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createPublicClient } from "@/lib/supabase/public";
-import { normalizeIeeeId } from "@/modules/hr/similarity";
+import { createAttendanceFingerprint } from "@/modules/hr/attendance-rate-limit";
 
 const tokenSchema = z.string().regex(/^[0-9a-f]{64}$/);
 const requestSchema = z.object({
@@ -48,9 +46,11 @@ export async function POST(
     const supabase = createPublicClient();
     const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     const clientAddress = forwardedFor || request.headers.get("x-real-ip") || "unknown";
-    const fingerprint = createHash("sha256")
-      .update(`${token}\n${clientAddress}\n${normalizeIeeeId(input.data.ieeeId)}`)
-      .digest("hex");
+    const fingerprint = createAttendanceFingerprint({
+      token,
+      clientAddress,
+      ieeeId: input.data.ieeeId,
+    });
     const { data, error } = await supabase.rpc("submit_public_attendance", {
       event_token: token,
       full_name: input.data.fullName,
