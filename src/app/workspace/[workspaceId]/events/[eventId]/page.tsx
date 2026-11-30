@@ -12,9 +12,10 @@ import { WorkspaceShell } from "@/components/workspace/workspace-shell";
 import {
   getAccessibleWorkspaces, getAuthorizedWorkspace, getMandates, requireAuthorizedOfficer,
 } from "@/lib/auth/authorization";
+import { getConfiguredAttendanceBaseUrl } from "@/lib/attendance-url";
 import { setAttendanceOpenAction } from "@/modules/hr/attendance-actions";
 import {
-  CopyAttendanceLinkButton, ImportAttendanceDialog, ManualAttendanceDialog, ReviewAttendanceControls,
+  AttendanceAutoRefresh, CopyAttendanceLinkButton, FullscreenQrButton, ImportAttendanceDialog, ManualAttendanceDialog, ReviewAttendanceControls,
 } from "@/modules/hr/attendance-controls";
 import {
   getAttendanceEvent, getAttendanceSubmissions, getConfirmedAttendance,
@@ -35,9 +36,13 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
   ]);
   if (!event) notFound();
   const canManage = officer.role === "HR" && event.mandateStatus === "active";
+  const attendancePath = `/attendance/${event.publicToken}`;
+  const qrPath = `${attendancePath}/qr`;
+  const attendanceBaseUrl = getConfiguredAttendanceBaseUrl();
 
   return (
     <WorkspaceShell currentWorkspaceId={workspace.id} mandates={mandates} officer={officer} selectedMandateId={event.mandateId} workspaces={workspaces}>
+      <AttendanceAutoRefresh />
       <div className="mx-auto max-w-[90rem] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
         <div className="mb-5"><Link href={`/workspace/${workspace.id}/events?mandate=${event.mandateId}`} className="text-sm text-zinc-500 transition hover:text-zinc-200">Events / {event.name}</Link></div>
         <section className="rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.055] via-white/[0.025] to-transparent p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
@@ -53,8 +58,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
         <div className="mt-6 grid gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
           <GlassCard className="p-5 sm:p-6">
             <div className="flex items-center gap-2"><QrCode className="size-4 text-zinc-500" aria-hidden="true" /><h2 className="font-semibold text-zinc-100">Static attendance QR</h2></div>
-            <div className="mt-5 overflow-hidden rounded-2xl bg-white p-4"><Image src={`/attendance/${event.publicToken}/qr`} alt={`QR code for ${event.name}`} width={320} height={320} unoptimized className="h-auto w-full" /></div>
-            <div className="mt-4 flex flex-wrap gap-2"><CopyAttendanceLinkButton token={event.publicToken} /><a href={`/attendance/${event.publicToken}/qr?download=1`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06]"><Download className="size-4" aria-hidden="true" />Download</a><a href={`/attendance/${event.publicToken}`} target="_blank" rel="noreferrer" className="inline-flex size-10 items-center justify-center rounded-xl border border-white/10 text-zinc-400 transition hover:bg-white/[0.05]" aria-label="Open public attendance form"><ExternalLink className="size-4" /></a></div>
+            <div className="mt-5 overflow-hidden rounded-2xl bg-white p-4"><Image src={qrPath} alt={`QR code for ${event.name}`} width={320} height={320} unoptimized className="h-auto w-full" /></div>
+            <div className="mt-4 flex flex-wrap gap-2"><CopyAttendanceLinkButton attendancePath={attendancePath} baseUrl={attendanceBaseUrl} /><FullscreenQrButton eventName={event.name} qrPath={qrPath} /><a href={`${qrPath}?download=1`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06]"><Download className="size-4" aria-hidden="true" />Download</a><a href={attendancePath} target="_blank" rel="noreferrer" className="inline-flex size-10 items-center justify-center rounded-xl border border-white/10 text-zinc-400 transition hover:bg-white/[0.05]" aria-label="Open public attendance form"><ExternalLink className="size-4" /></a></div>
           </GlassCard>
 
           <GlassCard className="min-w-0 p-5 sm:p-6">

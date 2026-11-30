@@ -186,21 +186,22 @@ records, import `full_name,ieee_id` CSV files, review uncertain submissions, and
 export confirmed attendance. Executive access is read-only; every other officer
 role is denied. Archived-mandate events remain read-only.
 
-Public attendance is accepted only by the validated server route. Anonymous users
-have no grants on `events`, `attendance_submissions`, `attendance`, or member
-tables. The endpoint validates the token, event status, payload size and fields,
-then applies a five-attempt-per-ten-minute keyed rate limit without storing raw IP
-addresses. Configure these server-only values in `.env.local` before testing the
-public form:
+Public attendance is accepted only by the validated server route and its narrowly
+scoped database RPC. Anonymous users have no grants on `events`,
+`attendance_submissions`, `attendance`, or member tables. The endpoint validates
+the token, event status, payload size and fields, then applies an atomic
+five-attempt-per-ten-minute limit per event, network and IEEE ID. Attendees sharing
+one Wi-Fi network do not consume each other's allowance.
+
+Optionally configure the public origin encoded in QR codes and copied links:
 
 ```dotenv
-SUPABASE_SECRET_KEY=sb_secret_your_project_server_key
-ATTENDANCE_RATE_LIMIT_SECRET=at_least_32_random_characters
+ATTENDANCE_BASE_URL=http://192.168.1.20:3000
 ```
 
-Never prefix either variable with `NEXT_PUBLIC`. The secret key must belong to
-project `ohljecebybnsrxneaban`. Generate the rate-limit secret locally with a
-cryptographically secure password or random-byte generator and do not commit it.
+Use the computer's LAN origin for phone testing and the final HTTPS origin for
+deployment. Omit it to use the current request origin. Do not include `/attendance`
+or an event token. Opening or closing attendance never changes the token or QR.
 
 Matching normalizes case, whitespace, punctuation, and diacritics, then compares
 names and IEEE IDs with normalized edit-distance similarity. Exact IDs with at

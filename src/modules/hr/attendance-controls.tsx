@@ -1,7 +1,9 @@
 "use client";
 
-import { Clipboard, FileUp, Plus, UserCheck } from "lucide-react";
-import { useActionState, useMemo, useState } from "react";
+import { Clipboard, FileUp, Maximize2, Plus, UserCheck, X } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -53,17 +55,66 @@ export function CreateEventDialog({ mandateId, units, workspaceId }: { mandateId
   );
 }
 
-export function CopyAttendanceLinkButton({ token }: { token: string }) {
+export function CopyAttendanceLinkButton({ attendancePath, baseUrl }: { attendancePath: string; baseUrl: string | null }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button type="button" variant="outline" className="h-10 rounded-xl border-white/10 bg-white/[0.03] px-4 text-zinc-300" onClick={async () => {
-      await navigator.clipboard.writeText(`${window.location.origin}/attendance/${token}`);
+      await navigator.clipboard.writeText(`${baseUrl ?? window.location.origin}${attendancePath}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     }}>
       <Clipboard aria-hidden="true" />{copied ? "Copied" : "Copy link"}
     </Button>
   );
+}
+
+export function FullscreenQrButton({ eventName, qrPath }: { eventName: string; qrPath: string }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  return (
+    <>
+      <Button type="button" variant="outline" className="h-10 rounded-xl border-white/10 bg-white/[0.03] px-4 text-zinc-300" onClick={() => setOpen(true)}>
+        <Maximize2 aria-hidden="true" />Fullscreen
+      </Button>
+      {open ? (
+        <div role="dialog" aria-modal="true" aria-label={`${eventName} attendance QR code`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-xl" onClick={() => setOpen(false)}>
+          <div className="relative w-full max-w-2xl rounded-3xl border border-white/10 bg-[#101011] p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <Button type="button" size="icon" variant="ghost" aria-label="Close fullscreen QR code" className="absolute right-3 top-3 z-10 rounded-full bg-black/70 text-white" onClick={() => setOpen(false)}><X aria-hidden="true" /></Button>
+            <div className="rounded-2xl bg-white p-5"><Image src={qrPath} alt={`QR code for ${eventName}`} width={720} height={720} unoptimized priority className="mx-auto h-auto w-full" /></div>
+            <p className="mt-4 text-center text-base font-medium text-white">{eventName}</p>
+            <p className="mt-1 text-center text-sm text-zinc-500">Scan to open attendance</p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function AttendanceAutoRefresh() {
+  const router = useRouter();
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    const interval = window.setInterval(refresh, 4000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [router]);
+
+  return null;
 }
 
 export function ManualAttendanceDialog({ eventId, workspaceId }: { eventId: string; workspaceId: string }) {

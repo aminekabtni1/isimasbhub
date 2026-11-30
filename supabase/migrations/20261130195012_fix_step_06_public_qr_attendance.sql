@@ -1,5 +1,6 @@
 -- Correct Step 06 public attendance without exposing protected tables or
 -- requiring a privileged key in the application runtime.
+-- Remote migration version: 20261130195012.
 
 create extension if not exists unaccent with schema extensions;
 create extension if not exists fuzzystrmatch with schema extensions;

@@ -1,7 +1,7 @@
 import { CalendarDays, LockKeyhole, MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createPublicClient } from "@/lib/supabase/public";
 
 import { PublicAttendanceForm } from "./public-attendance-form";
 
@@ -22,13 +22,19 @@ export default async function AttendancePage({
     unit: { code: string; name: string } | { code: string; name: string }[];
   } | null = null;
   try {
-    const supabase = createAdminClient();
-    const result = await supabase
-      .from("events")
-      .select("name, event_date, attendance_open, unit:organizational_units!inner(code, name)")
-      .eq("public_token", token)
-      .maybeSingle();
-    event = result.data;
+    const supabase = createPublicClient();
+    const result = await supabase.rpc("get_public_attendance_event", {
+      event_token: token,
+    });
+    const publicEvent = result.data?.[0];
+    event = publicEvent
+      ? {
+          attendance_open: publicEvent.attendance_open,
+          event_date: publicEvent.event_date,
+          name: publicEvent.name,
+          unit: { code: publicEvent.unit_code, name: publicEvent.unit_code },
+        }
+      : null;
   } catch {
     event = null;
   }
