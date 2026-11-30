@@ -4,12 +4,14 @@ import { X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type GlassDialogProps = {
   children: ReactNode;
   description: string;
   title: string;
   trigger: ReactNode;
+  triggerClassName?: string;
 };
 
 export function GlassDialog({
@@ -17,6 +19,7 @@ export function GlassDialog({
   description,
   title,
   trigger,
+  triggerClassName,
 }: GlassDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -25,7 +28,10 @@ export function GlassDialog({
       <Button
         type="button"
         variant="outline"
-        className="h-10 rounded-xl border-white/10 bg-white/[0.035] px-4 text-zinc-300 hover:bg-white/[0.07] hover:text-white"
+        className={cn(
+          "h-10 rounded-xl border-white/10 bg-white/[0.035] px-4 text-zinc-300 hover:bg-white/[0.07] hover:text-white",
+          triggerClassName,
+        )}
         onClick={() => dialogRef.current?.showModal()}
       >
         {trigger}

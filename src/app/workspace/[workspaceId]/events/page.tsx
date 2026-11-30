@@ -12,8 +12,13 @@ import {
   getMandates,
   requireAuthorizedOfficer,
 } from "@/lib/auth/authorization";
-import { CreateEventDialog } from "@/modules/hr/attendance-controls";
-import { getAttendanceEvents, getOrganizationalUnits } from "@/modules/hr/attendance-data";
+import { CreateEventDialog, DeletedEventsDialog } from "@/modules/hr/attendance-controls";
+import {
+  getAttendanceEvents,
+  getDeletedAttendanceEvents,
+  getOrganizationalUnits,
+} from "@/modules/hr/attendance-data";
+import { getScoringRules } from "@/modules/hr/scoring-data";
 
 export const instant = false;
 
@@ -32,8 +37,14 @@ export default async function EventsPage({ params, searchParams }: {
   ]);
   const requested = typeof query.mandate === "string" ? query.mandate : undefined;
   const mandate = mandates.find((item) => item.id === requested) ?? mandates.find((item) => item.status === "active") ?? mandates[0];
-  const events = mandate ? await getAttendanceEvents(mandate.id) : [];
+  const [events, scoringRules] = mandate
+    ? await Promise.all([getAttendanceEvents(mandate.id), getScoringRules(mandate.id)])
+    : [[], []];
+  const attendanceDefault = scoringRules.find((rule) => rule.name.toLocaleLowerCase() === "attendance")?.defaultPoints ?? 5;
   const canManage = officer.role === "HR" && mandate?.status === "active";
+  const deletedEvents = canManage && mandate
+    ? await getDeletedAttendanceEvents(mandate.id)
+    : [];
 
   return (
     <WorkspaceShell currentWorkspaceId={workspace.id} mandates={mandates} officer={officer} selectedMandateId={mandate?.id} workspaces={workspaces}>
@@ -49,7 +60,9 @@ export default async function EventsPage({ params, searchParams }: {
               {officer.role === "EXECUTIVE" ? <AccessIndicator kind="read-only" /> : null}
               {mandate?.status === "archived" ? <AccessIndicator kind="archived" /> : null}
               <Link href={`/workspace/${workspace.id}?mandate=${mandate?.id ?? ""}`} className="inline-flex h-10 items-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06]">Member directory</Link>
-              {canManage && mandate ? <CreateEventDialog mandateId={mandate.id} units={units} workspaceId={workspace.id} /> : null}
+              <Link href={`/workspace/${workspace.id}/scores?mandate=${mandate?.id ?? ""}`} className="inline-flex h-10 items-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06]">Scores</Link>
+              {canManage ? <DeletedEventsDialog events={deletedEvents} workspaceId={workspace.id} /> : null}
+              {canManage && mandate ? <CreateEventDialog attendanceDefault={attendanceDefault} mandateId={mandate.id} units={units} workspaceId={workspace.id} /> : null}
             </div>
           </div>
         </section>

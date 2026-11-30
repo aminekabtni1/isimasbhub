@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 
 import { buildAttendanceUrl } from "@/lib/attendance-url";
+import { createPublicClient } from "@/lib/supabase/public";
 
 export async function GET(
   request: Request,
@@ -10,6 +11,12 @@ export async function GET(
   if (!/^[0-9a-f]{64}$/.test(token)) return new Response("Not found", { status: 404 });
 
   try {
+    const supabase = createPublicClient();
+    const { data, error } = await supabase.rpc("get_public_attendance_event", {
+      event_token: token,
+    });
+    if (error || !data?.length) return new Response("Not found", { status: 404 });
+
     const attendanceUrl = buildAttendanceUrl(token, new URL(request.url).origin);
     const svg = await QRCode.toString(attendanceUrl, {
       color: { dark: "#050505", light: "#ffffff" },

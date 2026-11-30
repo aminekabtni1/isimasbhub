@@ -5,6 +5,10 @@ export const metadata: Metadata = {
   title: "ISIMA SBHub",
   description:
     "Internal officer management and archiving platform for IEEE ISIMA Student Branch.",
+  icons: {
+    icon: "/isima-sbhub-logo.png",
+    shortcut: "/isima-sbhub-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

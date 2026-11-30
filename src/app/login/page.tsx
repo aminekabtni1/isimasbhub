@@ -1,5 +1,6 @@
-import { ArrowRight, LockKeyhole } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
+import { AppLogo } from "@/components/branding/app-logo";
 import { Button } from "@/components/ui/button";
 import { getAuthorizedOfficer } from "@/lib/auth/authorization";
 import { redirect } from "next/navigation";
@@ -46,8 +47,8 @@ export default async function LoginPage({
 
       <section className="relative w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.055] p-7 shadow-2xl shadow-black/70 backdrop-blur-xl sm:p-10">
         <div className="mb-10">
-          <div className="mb-7 flex size-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.07]">
-            <LockKeyhole className="size-5 text-zinc-300" aria-hidden="true" />
+          <div className="mb-7 flex h-16 w-40 items-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 sm:h-[4.5rem] sm:w-44">
+            <AppLogo priority className="w-full" />
           </div>
           <p className="mb-3 text-xs font-medium uppercase tracking-[0.24em] text-zinc-500">
             IEEE ISIMA Student Branch

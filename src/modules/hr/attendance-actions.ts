@@ -34,14 +34,18 @@ async function requireHrWorkspace(workspaceId: string) {
   return { officer, ok: true } as const;
 }
 
-async function requireEventMutation(workspaceId: string, eventId: string) {
+async function requireEventMutation(
+  workspaceId: string,
+  eventId: string,
+  { allowDeleted = false }: { allowDeleted?: boolean } = {},
+) {
   const access = await requireHrWorkspace(workspaceId);
   if (!access.ok) return access;
 
   const supabase = await createClient();
   const { data: event, error } = await supabase
     .from("events")
-    .select("id, mandate_id, attendance_open, mandate:mandates!inner(status)")
+    .select("id, mandate_id, attendance_open, deleted_at, mandate:mandates!inner(status)")
     .eq("id", eventId)
     .maybeSingle();
   const mandate = Array.isArray(event?.mandate) ? event.mandate[0] : event?.mandate;
@@ -54,7 +58,61 @@ async function requireEventMutation(workspaceId: string, eventId: string) {
     return { error: "Archived mandate events are read-only.", ok: false } as const;
   }
 
+  if (event.deleted_at && !allowDeleted) {
+    return { error: "Deleted events must be restored before they can be changed.", ok: false } as const;
+  }
+
   return { event, officer: access.officer, ok: true, supabase } as const;
+}
+
+export async function deleteEventAction(
+  _state: AttendanceActionState,
+  formData: FormData,
+): Promise<AttendanceActionState> {
+  const parsed = z.object({ eventId: uuid, workspaceId: uuid }).safeParse({
+    eventId: formData.get("eventId"),
+    workspaceId: formData.get("workspaceId"),
+  });
+  if (!parsed.success) return errorState("The delete request is invalid.");
+
+  const access = await requireEventMutation(parsed.data.workspaceId, parsed.data.eventId);
+  if (!access.ok) return errorState(access.error);
+
+  const { data, error } = await access.supabase.rpc("delete_attendance_event", {
+    event_id: parsed.data.eventId,
+  });
+  if (error) return errorState("The event could not be deleted.");
+
+  revalidatePath(`/workspace/${parsed.data.workspaceId}/events`);
+  revalidatePath(`/workspace/${parsed.data.workspaceId}/events/${parsed.data.eventId}`);
+  return {
+    message: data === "permanently_deleted"
+      ? "Event permanently deleted because it had no attendance history."
+      : "Event deleted and its attendance history preserved.",
+    status: "success",
+  };
+}
+
+export async function restoreEventAction(formData: FormData) {
+  const parsed = z.object({ eventId: uuid, workspaceId: uuid }).safeParse({
+    eventId: formData.get("eventId"),
+    workspaceId: formData.get("workspaceId"),
+  });
+  if (!parsed.success) return;
+
+  const access = await requireEventMutation(
+    parsed.data.workspaceId,
+    parsed.data.eventId,
+    { allowDeleted: true },
+  );
+  if (!access.ok || !access.event.deleted_at) return;
+
+  const { error } = await access.supabase.rpc("restore_attendance_event", {
+    event_id: parsed.data.eventId,
+  });
+  if (error) return;
+
+  revalidatePath(`/workspace/${parsed.data.workspaceId}/events`);
 }
 
 export async function createEventAction(
@@ -222,58 +280,15 @@ export async function reviewAttendanceAction(formData: FormData) {
   const access = await requireEventMutation(parsed.data.workspaceId, parsed.data.eventId);
   if (!access.ok) return;
   const { supabase } = access;
-
-  if (parsed.data.decision === "reject") {
-    await supabase.from("attendance").delete().eq("submission_id", parsed.data.submissionId);
-    await supabase
-      .from("attendance_submissions")
-      .update({
-        match_reason: "Rejected by HR review.",
-        match_status: "rejected",
-        matched_member_id: null,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: access.officer.id,
-      })
-      .eq("id", parsed.data.submissionId)
-      .eq("event_id", parsed.data.eventId);
-  } else {
-    const memberId = uuid.safeParse(parsed.data.memberId);
-    if (!memberId.success) return;
-    const { data: existing } = await supabase
-      .from("attendance")
-      .select("id")
-      .eq("submission_id", parsed.data.submissionId)
-      .maybeSingle();
-    const attendanceResult = existing
-      ? await supabase
-          .from("attendance")
-          .update({
-            confirmed_at: new Date().toISOString(),
-            member_id: memberId.data,
-            recorded_by: access.officer.id,
-          })
-          .eq("id", existing.id)
-      : await supabase.from("attendance").insert({
-          event_id: parsed.data.eventId,
-          member_id: memberId.data,
-          recorded_by: access.officer.id,
-          submission_id: parsed.data.submissionId,
-        });
-
-    if (!attendanceResult.error) {
-      await supabase
-        .from("attendance_submissions")
-        .update({
-          match_reason: "Confirmed or corrected by HR review.",
-          match_status: "confirmed",
-          matched_member_id: memberId.data,
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: access.officer.id,
-        })
-        .eq("id", parsed.data.submissionId)
-        .eq("event_id", parsed.data.eventId);
-    }
-  }
+  const memberId = parsed.data.decision === "confirm" ? uuid.safeParse(parsed.data.memberId) : null;
+  if (parsed.data.decision === "confirm" && !memberId?.success) return;
+  await supabase.rpc("review_attendance_submission", {
+    decision: parsed.data.decision,
+    event_id: parsed.data.eventId,
+    member_id: memberId?.success ? memberId.data : null,
+    reason: parsed.data.decision === "reject" ? "Rejected by HR review" : null,
+    submission_id: parsed.data.submissionId,
+  });
 
   revalidatePath(`/workspace/${parsed.data.workspaceId}/events/${parsed.data.eventId}`);
 }

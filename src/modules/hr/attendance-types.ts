@@ -4,6 +4,8 @@ export type AttendanceEvent = {
   attendanceOpen: boolean;
   attendancePoints: number;
   createdAt: string;
+  deletedAt: string | null;
+  deletedBy: string | null;
   eventDate: string;
   id: string;
   mandateId: string;

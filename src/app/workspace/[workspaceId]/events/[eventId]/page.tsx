@@ -15,7 +15,7 @@ import {
 import { getConfiguredAttendanceBaseUrl } from "@/lib/attendance-url";
 import { setAttendanceOpenAction } from "@/modules/hr/attendance-actions";
 import {
-  AttendanceAutoRefresh, CopyAttendanceLinkButton, FullscreenQrButton, ImportAttendanceDialog, ManualAttendanceDialog, ReviewAttendanceControls,
+  AttendanceAutoRefresh, CopyAttendanceLinkButton, DeleteEventDialog, FullscreenQrButton, ImportAttendanceDialog, ManualAttendanceDialog, ReviewAttendanceControls,
 } from "@/modules/hr/attendance-controls";
 import {
   getAttendanceEvent, getAttendanceSubmissions, getConfirmedAttendance,
@@ -39,18 +39,19 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
   const attendancePath = `/attendance/${event.publicToken}`;
   const qrPath = `${attendancePath}/qr`;
   const attendanceBaseUrl = getConfiguredAttendanceBaseUrl();
+  const eventsPath = `/workspace/${workspace.id}/events?mandate=${event.mandateId}`;
 
   return (
     <WorkspaceShell currentWorkspaceId={workspace.id} mandates={mandates} officer={officer} selectedMandateId={event.mandateId} workspaces={workspaces}>
       <AttendanceAutoRefresh />
       <div className="mx-auto max-w-[90rem] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-        <div className="mb-5"><Link href={`/workspace/${workspace.id}/events?mandate=${event.mandateId}`} className="text-sm text-zinc-500 transition hover:text-zinc-200">Events / {event.name}</Link></div>
+        <div className="mb-5"><Link href={eventsPath} className="text-sm text-zinc-500 transition hover:text-zinc-200">Events / {event.name}</Link></div>
         <section className="rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.055] via-white/[0.025] to-transparent p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
           <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
             <div><p className="text-xs font-medium uppercase tracking-[0.2em] text-zinc-500">{event.unitCode} · {event.mandateName}</p><h1 className="mt-4 text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl">{event.name}</h1><p className="mt-3 text-zinc-400">{new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(new Date(`${event.eventDate}T00:00:00`))} · {event.attendancePoints} attendance points</p></div>
             <div className="flex flex-wrap gap-3">
               {!canManage ? <AccessIndicator kind={event.mandateStatus === "archived" ? "archived" : "read-only"} /> : null}
-              {canManage ? <><ManualAttendanceDialog eventId={event.id} workspaceId={workspace.id} /><ImportAttendanceDialog eventId={event.id} workspaceId={workspace.id} /><form action={setAttendanceOpenAction}><input type="hidden" name="workspaceId" value={workspace.id} /><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="open" value={event.attendanceOpen ? "false" : "true"} /><Button type="submit" className={event.attendanceOpen ? "h-10 rounded-xl bg-zinc-800 text-white" : "h-10 rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white"}>{event.attendanceOpen ? "Close attendance" : "Open attendance"}</Button></form></> : null}
+              {canManage ? <><DeleteEventDialog eventId={event.id} eventsPath={eventsPath} workspaceId={workspace.id} /><ManualAttendanceDialog eventId={event.id} workspaceId={workspace.id} /><ImportAttendanceDialog eventId={event.id} workspaceId={workspace.id} /><form action={setAttendanceOpenAction}><input type="hidden" name="workspaceId" value={workspace.id} /><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="open" value={event.attendanceOpen ? "false" : "true"} /><Button type="submit" className={event.attendanceOpen ? "h-10 rounded-xl bg-zinc-800 text-white" : "h-10 rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white"}>{event.attendanceOpen ? "Close attendance" : "Open attendance"}</Button></form></> : null}
             </div>
           </div>
         </section>

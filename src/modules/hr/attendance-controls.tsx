@@ -1,6 +1,6 @@
 "use client";
 
-import { Clipboard, FileUp, Maximize2, Plus, UserCheck, X } from "lucide-react";
+import { ArchiveRestore, Clipboard, FileUp, Maximize2, Plus, Trash2, UserCheck, X } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useState } from "react";
@@ -11,11 +11,14 @@ import { GlassDialog } from "@/components/ui/glass-dialog";
 import {
   addManualAttendanceAction,
   createEventAction,
+  deleteEventAction,
   importAttendanceAction,
+  restoreEventAction,
   reviewAttendanceAction,
 } from "@/modules/hr/attendance-actions";
 import {
   initialAttendanceActionState,
+  type AttendanceEvent,
   type AttendanceSubmission,
 } from "@/modules/hr/attendance-types";
 import { parseMemberCsv } from "@/modules/hr/csv";
@@ -32,7 +35,102 @@ function ActionMessage({ state }: { state: typeof initialAttendanceActionState }
   );
 }
 
-export function CreateEventDialog({ mandateId, units, workspaceId }: { mandateId: string; units: Array<{ code: string; id: string; name: string }>; workspaceId: string }) {
+export function DeleteEventDialog({
+  eventId,
+  eventsPath,
+  workspaceId,
+}: {
+  eventId: string;
+  eventsPath: string;
+  workspaceId: string;
+}) {
+  const router = useRouter();
+  const [state, action, pending] = useActionState(
+    deleteEventAction,
+    initialAttendanceActionState,
+  );
+
+  useEffect(() => {
+    if (state.status === "success") {
+      router.replace(eventsPath);
+      router.refresh();
+    }
+  }, [eventsPath, router, state.status]);
+
+  return (
+    <GlassDialog
+      title="Delete event"
+      description="Events without submissions or attendance are permanently deleted. Events with attendance history are hidden and can be restored."
+      trigger={<><Trash2 aria-hidden="true" />Delete event</>}
+      triggerClassName="border-red-300/15 bg-red-300/[0.045] text-red-200 hover:bg-red-300/[0.09] hover:text-red-100"
+    >
+      <form action={action} className="space-y-5">
+        <input type="hidden" name="workspaceId" value={workspaceId} />
+        <input type="hidden" name="eventId" value={eventId} />
+        <div className="rounded-2xl border border-red-300/10 bg-red-300/[0.035] p-4 text-sm leading-6 text-zinc-300">
+          This action immediately disables the public attendance link. Historical attendance is never removed.
+        </div>
+        <ActionMessage state={state} />
+        <Button
+          type="submit"
+          disabled={pending}
+          className="h-11 w-full bg-red-200 text-red-950 hover:bg-red-100"
+        >
+          {pending ? "Deleting…" : "Confirm delete event"}
+        </Button>
+      </form>
+    </GlassDialog>
+  );
+}
+
+export function DeletedEventsDialog({
+  events,
+  workspaceId,
+}: {
+  events: AttendanceEvent[];
+  workspaceId: string;
+}) {
+  return (
+    <GlassDialog
+      title="Deleted events"
+      description="Restore a deleted active-mandate event. Restored attendance remains closed until HR opens it again."
+      trigger={<><ArchiveRestore aria-hidden="true" />Deleted events{events.length ? ` (${events.length})` : ""}</>}
+    >
+      {events.length ? (
+        <div className="space-y-3">
+          {events.map((event) => (
+            <div
+              key={event.id}
+              className="flex flex-col gap-4 rounded-2xl border border-white/[0.07] bg-black/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="font-medium text-zinc-200">{event.name}</p>
+                <p className="mt-1 text-xs text-zinc-600">
+                  {event.unitCode} · deleted {event.deletedAt
+                    ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" }).format(new Date(event.deletedAt))
+                    : "recently"}
+                </p>
+              </div>
+              <form action={restoreEventAction}>
+                <input type="hidden" name="workspaceId" value={workspaceId} />
+                <input type="hidden" name="eventId" value={event.id} />
+                <Button type="submit" size="sm" className="bg-zinc-100 text-zinc-950 hover:bg-white">
+                  <ArchiveRestore aria-hidden="true" />Restore
+                </Button>
+              </form>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-2xl border border-white/[0.07] bg-black/20 p-5 text-sm text-zinc-500">
+          No deleted events are available for this mandate.
+        </p>
+      )}
+    </GlassDialog>
+  );
+}
+
+export function CreateEventDialog({ attendanceDefault, mandateId, units, workspaceId }: { attendanceDefault: number; mandateId: string; units: Array<{ code: string; id: string; name: string }>; workspaceId: string }) {
   const [state, action, pending] = useActionState(createEventAction, initialAttendanceActionState);
   return (
     <GlassDialog title="Create event" description="Create an independent event with one static attendance QR code." trigger={<><Plus aria-hidden="true" />Create event</>}>
@@ -47,7 +145,7 @@ export function CreateEventDialog({ mandateId, units, workspaceId }: { mandateId
             {units.map((unit) => <option key={unit.id} value={unit.id} className="bg-zinc-950">{unit.code} · {unit.name}</option>)}
           </select>
         </div>
-        <FormField id="event-points" name="attendancePoints" label="Attendance point value" type="number" min={0} max={32767} defaultValue={5} required hint="Stored for Step 07; no points transactions are created yet." />
+        <FormField id="event-points" name="attendancePoints" label="Attendance point value" type="number" min={0} max={32767} defaultValue={attendanceDefault} required hint="Defaults from the mandate's Attendance rule and remains fixed for this event." />
         <ActionMessage state={state} />
         <Button type="submit" disabled={pending} className="h-11 w-full bg-zinc-100 text-zinc-950 hover:bg-white">{pending ? "Creating…" : "Create event"}</Button>
       </form>

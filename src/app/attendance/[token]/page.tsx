@@ -1,6 +1,7 @@
 import { CalendarDays, LockKeyhole, MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 
+import { AppLogo } from "@/components/branding/app-logo";
 import { createPublicClient } from "@/lib/supabase/public";
 
 import { PublicAttendanceForm } from "./public-attendance-form";
@@ -47,7 +48,9 @@ export default async function AttendancePage({
       <div className="pointer-events-none absolute left-1/2 top-0 size-[28rem] -translate-x-1/2 rounded-full bg-white/[0.045] blur-3xl" aria-hidden="true" />
       <section className="relative z-10 mx-auto w-full max-w-md rounded-3xl border border-white/[0.09] bg-black/55 p-6 shadow-2xl shadow-black/50 backdrop-blur-xl sm:p-8">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-xs font-semibold tracking-[0.16em]">IS</span>
+          <span className="flex h-12 w-28 items-center rounded-xl border border-white/10 bg-white/[0.04] px-3 sm:w-32">
+            <AppLogo priority className="w-full" />
+          </span>
           <div>
             <p className="text-sm font-semibold text-white">ISIMA SBHub</p>
             <p className="text-xs text-zinc-600">Event attendance</p>

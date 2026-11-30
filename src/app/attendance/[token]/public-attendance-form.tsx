@@ -14,7 +14,8 @@ export function PublicAttendanceForm({ token }: { token: string }) {
     event.preventDefault();
     setPending(true);
     setMessage("");
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
 
     try {
       const response = await fetch(`/api/attendance/${token}`, {
@@ -28,7 +29,7 @@ export function PublicAttendanceForm({ token }: { token: string }) {
       const result = (await response.json()) as { message?: string };
       setMessage(result.message ?? "Attendance could not be submitted.");
       setSuccess(response.ok);
-      if (response.ok) event.currentTarget.reset();
+      if (response.ok) formElement.reset();
     } catch {
       setMessage("Attendance could not be submitted. Check your connection and try again.");
       setSuccess(false);

@@ -13,7 +13,7 @@ export function WorkspaceNavigation({
   return (
     <nav aria-label="Authorized workspaces" className="border-b border-white/[0.07]">
       <div className="mx-auto max-w-[90rem] overflow-x-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex min-w-max gap-1 py-2">
+        <div className="flex min-w-max items-center gap-1 py-2">
           {workspaces.map((workspace) => {
             const isCurrent = workspace.id === currentWorkspaceId;
 
