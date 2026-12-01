@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "provision:admin": "node --env-file=.env.local scripts/provision-admin.mjs admin",
     "provision:sb-hr": "node --env-file=.env.local scripts/provision-admin.mjs sb_hr",
+    "provision:sb-executive": "node --env-file=.env.local scripts/provision-admin.mjs sb_executive",
     "provision:sb-secretary": "node --env-file=.env.local scripts/provision-admin.mjs sb_secretary",
     "provision:cs-secretary": "node --env-file=.env.local scripts/provision-admin.mjs cs_secretary",
     "provision:cis-secretary": "node --env-file=.env.local scripts/provision-admin.mjs cis_secretary",
@@ -23,6 +24,7 @@
     "verify:member-csv": "node --experimental-strip-types scripts/verify-member-csv.mjs",
     "verify:attendance": "node --experimental-strip-types scripts/verify-attendance.mjs",
     "verify:authorization": "node --experimental-strip-types scripts/verify-workspace-authorization.mjs",
+    "verify:admin-identities": "node --experimental-strip-types scripts/verify-admin-identities.mjs",
     "verify:supabase": "node --env-file=.env.local scripts/verify-supabase.mjs"
   },
   "dependencies": {

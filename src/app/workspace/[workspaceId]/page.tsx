@@ -17,6 +17,10 @@ import {
 } from "@/lib/auth/authorization";
 import { MemberDirectory } from "@/modules/hr/member-directory";
 import { getKnownMembers, getMandateRoster } from "@/modules/hr/data";
+import { ExecutiveOverview } from "@/modules/executive/executive-overview";
+import { createClient } from "@/lib/supabase/server";
+import { AdminOverview } from "@/modules/admin/admin-overview";
+import { getAdministrationData } from "@/modules/admin/data";
 
 export const instant = false;
 
@@ -25,7 +29,7 @@ export default async function ProtectedWorkspacePage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ mandate?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{ mandate?: string | string[]; q?: string | string[]; notice?: string | string[] }>;
 }) {
   const officer = await requireAuthorizedOfficer();
   const { workspaceId } = await params;
@@ -60,6 +64,57 @@ export default async function ProtectedWorkspacePage({
 
   const isMemberWorkspace =
     workspace.type === "HR" && (officer.role === "HR" || officer.role === "EXECUTIVE");
+
+  if (officer.role === "ADMIN" && workspace.type === "ADMIN") {
+    const administration = await getAdministrationData();
+    return (
+      <WorkspaceShell
+        currentWorkspaceId={workspace.id}
+        mandates={mandates}
+        officer={officer}
+        selectedMandateId={selectedMandate?.id}
+        workspaces={workspaces}
+      >
+        <AdminOverview
+          workspace={workspace}
+          mandates={administration.mandates}
+          officers={administration.officers}
+          audit={administration.audit}
+          status={administration.status}
+          activeMandate={activeMandate ?? null}
+          notice={typeof query.notice === "string" ? query.notice.slice(0, 200) : undefined}
+        />
+      </WorkspaceShell>
+    );
+  }
+
+  if (officer.role === "EXECUTIVE" && workspace.type === "EXECUTIVE" && selectedMandate) {
+    const supabase = await createClient();
+    const { data: handoverCategory } = await supabase
+      .from("document_categories")
+      .select("id")
+      .eq("workspace_id", workspace.id)
+      .eq("mandate_id", selectedMandate.id)
+      .eq("name", "Handover")
+      .maybeSingle();
+
+    return (
+      <WorkspaceShell
+        currentWorkspaceId={workspace.id}
+        mandates={mandates}
+        officer={officer}
+        selectedMandateId={selectedMandate.id}
+        workspaces={workspaces}
+      >
+        <ExecutiveOverview
+          workspace={workspace}
+          workspaces={workspaces}
+          mandate={selectedMandate}
+          handoverCategoryId={handoverCategory?.id ?? null}
+        />
+      </WorkspaceShell>
+    );
+  }
 
   if (isMemberWorkspace && selectedMandate) {
     const [knownMembers, roster] = await Promise.all([

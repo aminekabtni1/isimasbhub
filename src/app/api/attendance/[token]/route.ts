@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { createPublicClient } from "@/lib/supabase/public";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createAttendanceFingerprint } from "@/modules/hr/attendance-rate-limit";
 
 const tokenSchema = z.string().regex(/^[0-9a-f]{64}$/);
@@ -43,15 +43,15 @@ export async function POST(
   }
 
   try {
-    const supabase = createPublicClient();
-    const forwardedFor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    const clientAddress = forwardedFor || request.headers.get("x-real-ip") || "unknown";
+    const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!secret) throw new Error("Server-side Supabase secret key is not configured.");
+    const supabase = createAdminClient();
     const fingerprint = createAttendanceFingerprint({
       token,
-      clientAddress,
       ieeeId: input.data.ieeeId,
+      secret,
     });
-    const { data, error } = await supabase.rpc("submit_public_attendance", {
+    const { error } = await supabase.rpc("submit_public_attendance", {
       event_token: token,
       full_name: input.data.fullName,
       ieee_id: input.data.ieeeId,
@@ -74,12 +74,8 @@ export async function POST(
       return NextResponse.json({ message: "Attendance could not be submitted." }, { status: 503 });
     }
 
-    const result = data?.[0];
-
     return NextResponse.json({
-      message: result?.attendance_created
-        ? "Attendance recorded successfully."
-        : "Submission received for HR verification.",
+      message: "Submission received successfully.",
     });
   } catch {
     return NextResponse.json({ message: "Attendance could not be submitted." }, { status: 503 });

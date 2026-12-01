@@ -2,9 +2,9 @@
 
 Internal officer management and archiving platform for IEEE ISIMA Student Branch.
 
-This repository currently contains the application, database, and authentication
-foundations. It does not implement storage buckets, full dashboards, document
-management, or business functionality.
+This repository contains the production application through Step 14: protected
+officer workspaces, HR operations, shared archives, Secretary and Treasurer
+workflows, Executive oversight, and Web Manager administration.
 
 ## Stack
 
@@ -186,22 +186,26 @@ records, import `full_name,ieee_id` CSV files, review uncertain submissions, and
 export confirmed attendance. Executive access is read-only; every other officer
 role is denied. Archived-mandate events remain read-only.
 
-Public attendance is accepted only by the validated server route and its narrowly
-scoped database RPC. Anonymous users have no grants on `events`,
+Public attendance is accepted only by the validated Next.js server route. That
+route derives a keyed, non-reversible rate-limit fingerprint from the event and
+normalized IEEE ID, then invokes the RPC with the server-only Supabase secret.
+Direct RPC execution is revoked from `anon` and `authenticated`; only
+`service_role` may execute it. Anonymous users have no grants on `events`,
 `attendance_submissions`, `attendance`, or member tables. The endpoint validates
 the token, event status, payload size and fields, then applies an atomic
-five-attempt-per-ten-minute limit per event, network and IEEE ID. Attendees sharing
-one Wi-Fi network do not consume each other's allowance.
+five-attempt-per-ten-minute limit per event and IEEE ID. Attendees sharing one
+Wi-Fi network do not consume each other's allowance, and spoofed forwarding
+headers cannot create new rate-limit buckets.
 
 Optionally configure the public origin encoded in QR codes and copied links:
 
 ```dotenv
-ATTENDANCE_BASE_URL=http://192.168.1.20:3000
+ATTENDANCE_BASE_URL=https://isimasbhub.vercel.app
 ```
 
-Use the computer's LAN origin for phone testing and the final HTTPS origin for
-deployment. Omit it to use the current request origin. Do not include `/attendance`
-or an event token. Opening or closing attendance never changes the token or QR.
+Use the computer's LAN origin only for local phone testing. Production must use
+`https://isimasbhub.vercel.app`. Do not include `/attendance` or an event token.
+Opening or closing attendance never changes the token or QR.
 
 Matching normalizes case, whitespace, punctuation, and diacritics, then compares
 names and IEEE IDs with normalized edit-distance similarity. Exact IDs with at
@@ -226,3 +230,143 @@ complete version history. Executive access is read-only, archived mandates are
 immutable, and RLS prevents cross-unit access. Treasurer accounts can be created
 individually from a trusted terminal with `npm run provision:<unit>-treasurer`,
 where `<unit>` is `sb`, `cs`, `cis`, `ras`, or `wie`.
+
+## Step 12 Executive workspace
+
+The shared Chair and Vice Chair account opens a centralized, grouped overview of
+all 17 non-admin workspaces. It links to the existing HR member, event,
+attendance, scoring and ranking views; all five Secretary and Treasurer modules;
+all five shared Event Funding archives; and the Executive archive. Cross-officer
+records are read-only, while authorized CSV exports, document search, previews
+and downloads remain available.
+
+The Executive workspace has `Executive documents`, `Official correspondence`,
+`Handover`, and `Other documents` categories. During the active mandate, the
+Executive account may manage documents only in this workspace. Database and
+Storage RLS deny writes elsewhere and keep archived mandates immutable. The Web
+Manager workspace is excluded from Executive queries and navigation.
+
+Provision the shared account only from a trusted interactive terminal:
+
+```bash
+npm run provision:sb-executive
+```
+
+The command uses hidden password input and validates the fixed
+`sb_executive@officers.isima-sbhub.internal` Auth identity, EXECUTIVE role, SB
+unit, and shared Executive workspace. It does not run automatically.
+
+## Step 13 Web Manager administration
+
+The Web Manager workspace lists the 13 fixed officer identities and supports
+controlled provisioning, password reset, activation, deactivation and session
+invalidation. These actions run only on the server after validating the active
+`admin` officer. Passwords are submitted directly to Supabase Auth and are never
+stored, returned, displayed or written to the administration audit history. The
+Web Manager cannot deactivate its own account.
+
+The deployed application requires a server-only project secret for Auth Admin and
+Storage health operations:
+
+```dotenv
+SUPABASE_SECRET_KEY=sb_secret_...
+```
+
+Configure it in the deployment platform's encrypted environment settings. Never
+prefix it with `NEXT_PUBLIC_`, commit it, expose it to client components or print
+it in logs. Local interactive provisioning scripts continue accepting the same
+key through hidden terminal input.
+
+Mandate initialization requires an explicit `INITIALIZE` confirmation. One
+database transaction archives the current mandate, creates the new active
+mandate, initializes default categories for all 18 workspaces, creates the three
+default HR scoring rules and writes an audit entry. It does not copy members,
+registrations, events, attendance, scores, documents or event-funding folders.
+Archived mandates remain available under the mandate selector and immutable.
+
+### Backup, recovery and handover
+
+- Use Supabase managed database backups or a verified `supabase db dump`. Keep
+  encrypted exports outside this repository and test restores in an isolated
+  Supabase project before any production recovery.
+- Back up the private `documents` bucket through authenticated Storage APIs.
+  Preserve complete object paths because `document_versions.storage_path`
+  references them directly.
+- Restore the database and stored objects into an isolated environment first,
+  reconcile migration history, verify RLS and document downloads, then rotate
+  server secrets before production cutover.
+- Store deployment configuration, recovery procedures, migration notes and
+  restoration evidence in the Web Manager `Handover` or `Technical
+  documentation` archive. Never archive actual secret values.
+- Before deployment, configure the public Supabase URL/key, the server-only
+  secret key and optional attendance base URL; run lint, type checks,
+  authorization tests and the production build.
+
+## Step 14 production handover
+
+### Required production environment
+
+Configure these values in Vercel for Production (and Preview only when intended):
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://ohljecebybnsrxneaban.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
+ATTENDANCE_BASE_URL=https://isimasbhub.vercel.app
+```
+
+The publishable and secret keys must both belong to project
+`ohljecebybnsrxneaban`. Keep `SUPABASE_SECRET_KEY` server-only; never add a
+`NEXT_PUBLIC_` prefix. Local `.env*` files are ignored except `.env.example`.
+After changing a Vercel environment variable, redeploy so server functions receive
+the new value.
+
+### Release procedure
+
+1. Compare `supabase/migrations` with the hosted migration list and apply every
+   pending migration in timestamp order.
+2. Confirm the `documents` bucket remains private and retains its file-size and
+   MIME restrictions.
+3. Configure the four production variables above, then deploy the application.
+4. Run `npm run verify:supabase`, all `verify:*` scripts, `npm run lint`,
+   `npm run typecheck`, `npm audit --omit=dev`, and `npm run build`.
+5. Smoke-test login/logout with each provisioned role, one public attendance
+   submission, one authorized private document preview, and direct-URL denials.
+   Delete only isolated test records through their supported workflows.
+
+### Password and key rotation
+
+- Reset an officer password from Web Manager administration. The operation also
+  invalidates existing sessions; communicate the new password out of band and
+  never place it in chat, logs, documents, or command arguments.
+- Rotate `SUPABASE_SECRET_KEY` in Supabase, update Vercel and trusted local
+  environments, redeploy, verify administration and attendance submission, then
+  revoke the previous key.
+- If a publishable key is rotated, update Vercel and redeploy clients before
+  revoking the previous key.
+
+### Mandate transition
+
+Back up both the database and private Storage objects, verify the backups, then
+use the Web Manager confirmation flow. A transition archives the current mandate
+and initializes categories and scoring rules atomically; it deliberately does not
+copy operational records. Never test a transition against production. Validate it
+in an isolated project or a rollback-only database transaction first.
+
+### Recovery and troubleshooting
+
+- Restore database and Storage backups into an isolated project first. Preserve
+  Storage object paths, reconcile migrations, verify RLS, then cut over and rotate
+  secrets.
+- `permission denied for function submit_public_attendance` from a public client
+  is expected. Public forms must POST to `/api/attendance/[token]`; check the
+  server-only secret and deployment logs if that endpoint returns 503.
+- A broken QR destination usually means `ATTENDANCE_BASE_URL` is wrong or the
+  deployment was not rebuilt after changing it.
+- A private document 403/404 should be investigated through the officer's active
+  status, workspace/unit mapping, mandate status, metadata version status, and
+  Storage RLS. Do not make the bucket public as a workaround.
+- If provisioning reports an invalid API key, use this project's `sb_secret_`
+  key—not the publishable key, database password, or personal access token.
+- Internal `/workspace` pages send `noindex` metadata and are disallowed in
+  `robots.txt`; authorization remains the security boundary.

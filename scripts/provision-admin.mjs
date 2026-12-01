@@ -19,6 +19,14 @@ const POSITIONS = Object.freeze({
     username: "sb_hr",
     workspaceType: "HR",
   }),
+  sb_executive: Object.freeze({
+    email: "sb_executive@officers.isima-sbhub.internal",
+    label: "Chair and Vice Chair",
+    role: "EXECUTIVE",
+    unitCode: "SB",
+    username: "sb_executive",
+    workspaceType: "EXECUTIVE",
+  }),
   sb_secretary: Object.freeze({
     email: "sb_secretary@officers.isima-sbhub.internal",
     label: "SB Secretary",

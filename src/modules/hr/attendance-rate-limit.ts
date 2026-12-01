@@ -1,17 +1,19 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 
-import { normalizeIeeeId } from "./similarity";
+function normalizeIeeeId(value: string) {
+  return value.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+}
 
 export function createAttendanceFingerprint({
   token,
-  clientAddress,
   ieeeId,
+  secret,
 }: {
   token: string;
-  clientAddress: string;
   ieeeId: string;
+  secret: string;
 }) {
-  return createHash("sha256")
-    .update(`${token}\n${clientAddress}\n${normalizeIeeeId(ieeeId)}`)
+  return createHmac("sha256", secret)
+    .update(`${token}\n${normalizeIeeeId(ieeeId)}`)
     .digest("hex");
 }

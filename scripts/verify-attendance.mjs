@@ -55,18 +55,18 @@ assert.match(svg, /<path/);
 
 const fingerprintA = createAttendanceFingerprint({
   token: "a".repeat(64),
-  clientAddress: "192.0.2.10",
   ieeeId: "00123456",
+  secret: "verification-only-secret",
 });
 const fingerprintB = createAttendanceFingerprint({
   token: "a".repeat(64),
-  clientAddress: "192.0.2.10",
   ieeeId: "00999999",
+  secret: "verification-only-secret",
 });
 const fingerprintARepeat = createAttendanceFingerprint({
   token: "a".repeat(64),
-  clientAddress: "192.0.2.10",
   ieeeId: "00123456",
+  secret: "verification-only-secret",
 });
 assert.notEqual(fingerprintA, fingerprintB);
 assert.equal(fingerprintA, fingerprintARepeat);
