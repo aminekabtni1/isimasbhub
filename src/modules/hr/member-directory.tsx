@@ -1,4 +1,5 @@
 import { Archive, Award, CalendarDays, Download, Eye, Search, UsersRound } from "lucide-react";
+import Link from "next/link";
 
 import { DataTable, Table, TableCell, TableHead } from "@/components/ui/data-table";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -18,6 +19,9 @@ export function MemberDirectory({
   mandateId,
   mandateName,
   roster,
+  total,
+  page,
+  pageSize,
   searchQuery,
   workspaceId,
 }: {
@@ -27,6 +31,9 @@ export function MemberDirectory({
   mandateId: string;
   mandateName: string;
   roster: MemberRosterRow[];
+  total: number;
+  page: number;
+  pageSize: number;
   searchQuery: string;
   workspaceId: string;
 }) {
@@ -91,7 +98,7 @@ export function MemberDirectory({
               {mandateName} roster
             </h2>
             <p className="mt-1 text-sm text-zinc-500">
-              {roster.length} matching registered member{roster.length === 1 ? "" : "s"}
+              {total} matching registered member{total === 1 ? "" : "s"}
             </p>
           </div>
           <form method="get" className="relative w-full sm:w-80">
@@ -162,6 +169,15 @@ export function MemberDirectory({
             />
           </div>
         )}
+        {total > pageSize ? (
+          <nav className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4" aria-label="Member directory pages">
+            <span className="text-xs text-zinc-500">Page {page} of {Math.ceil(total / pageSize)}</span>
+            <div className="flex gap-2">
+              {page > 1 ? <Link className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300" href={`?mandate=${encodeURIComponent(mandateId)}&q=${encodeURIComponent(searchQuery)}&page=${page - 1}`}>Previous</Link> : null}
+              {page * pageSize < total ? <Link className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300" href={`?mandate=${encodeURIComponent(mandateId)}&q=${encodeURIComponent(searchQuery)}&page=${page + 1}`}>Next</Link> : null}
+            </div>
+          </nav>
+        ) : null}
       </GlassCard>
     </div>
   );

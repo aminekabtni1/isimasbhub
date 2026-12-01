@@ -1,5 +1,6 @@
 import { Building2, Eye, Info, Layers3 } from "lucide-react";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { DataTable, Table, TableCell, TableHead } from "@/components/ui/data-table";
 import { FormField } from "@/components/ui/form-field";
@@ -24,15 +25,41 @@ import { getAdministrationData } from "@/modules/admin/data";
 
 export const instant = false;
 
+async function AdministrationPanel({
+  workspace,
+  activeMandate,
+  notice,
+}: {
+  workspace: Parameters<typeof AdminOverview>[0]["workspace"];
+  activeMandate: Awaited<ReturnType<typeof getMandates>>[number] | null;
+  notice?: string;
+}) {
+  const administration = await getAdministrationData();
+  return (
+    <AdminOverview
+      workspace={workspace}
+      mandates={administration.mandates}
+      officers={administration.officers}
+      audit={administration.audit}
+      status={administration.status}
+      activeMandate={activeMandate}
+      notice={notice}
+    />
+  );
+}
+
 export default async function ProtectedWorkspacePage({
   params,
   searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
-  searchParams: Promise<{ mandate?: string | string[]; q?: string | string[]; notice?: string | string[] }>;
+  searchParams: Promise<{ mandate?: string | string[]; q?: string | string[]; page?: string | string[]; notice?: string | string[] }>;
 }) {
-  const officer = await requireAuthorizedOfficer();
-  const { workspaceId } = await params;
+  const [officer, { workspaceId }, query] = await Promise.all([
+    requireAuthorizedOfficer(),
+    params,
+    searchParams,
+  ]);
   const workspace = await getAuthorizedWorkspace(workspaceId, officer);
 
   if (!workspace) {
@@ -44,11 +71,12 @@ export default async function ProtectedWorkspacePage({
     getMandates(),
   ]);
   const activeMandate = mandates.find((mandate) => mandate.status === "active");
-  const query = await searchParams;
   const requestedMandateId = typeof query.mandate === "string" ? query.mandate : undefined;
   const selectedMandate =
     mandates.find((mandate) => mandate.id === requestedMandateId) ?? activeMandate ?? mandates[0];
   const searchQuery = typeof query.q === "string" ? query.q.slice(0, 200) : "";
+  const requestedPage = typeof query.page === "string" ? Number.parseInt(query.page, 10) : 1;
+  const rosterPage = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const isExecutiveReadOnly =
     officer.role === "EXECUTIVE" &&
     (workspace.type !== "EXECUTIVE" || workspace.unitId !== officer.unitId);
@@ -66,7 +94,6 @@ export default async function ProtectedWorkspacePage({
     workspace.type === "HR" && (officer.role === "HR" || officer.role === "EXECUTIVE");
 
   if (officer.role === "ADMIN" && workspace.type === "ADMIN") {
-    const administration = await getAdministrationData();
     return (
       <WorkspaceShell
         currentWorkspaceId={workspace.id}
@@ -75,15 +102,19 @@ export default async function ProtectedWorkspacePage({
         selectedMandateId={selectedMandate?.id}
         workspaces={workspaces}
       >
-        <AdminOverview
-          workspace={workspace}
-          mandates={administration.mandates}
-          officers={administration.officers}
-          audit={administration.audit}
-          status={administration.status}
-          activeMandate={activeMandate ?? null}
-          notice={typeof query.notice === "string" ? query.notice.slice(0, 200) : undefined}
-        />
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-[90rem] px-4 py-10 text-sm text-zinc-400">
+              Checking technical services…
+            </div>
+          }
+        >
+          <AdministrationPanel
+            workspace={workspace}
+            activeMandate={activeMandate ?? null}
+            notice={typeof query.notice === "string" ? query.notice.slice(0, 200) : undefined}
+          />
+        </Suspense>
       </WorkspaceShell>
     );
   }
@@ -117,9 +148,9 @@ export default async function ProtectedWorkspacePage({
   }
 
   if (isMemberWorkspace && selectedMandate) {
-    const [knownMembers, roster] = await Promise.all([
-      getKnownMembers(),
-      getMandateRoster(selectedMandate.id, searchQuery),
+    const [knownMembers, rosterResult] = await Promise.all([
+      officer.role === "HR" ? getKnownMembers() : Promise.resolve([]),
+      getMandateRoster(selectedMandate.id, searchQuery, rosterPage),
     ]);
 
     return (
@@ -136,7 +167,10 @@ export default async function ProtectedWorkspacePage({
           knownMembers={knownMembers}
           mandateId={selectedMandate.id}
           mandateName={selectedMandate.name}
-          roster={roster}
+          roster={rosterResult.rows}
+          total={rosterResult.total}
+          page={rosterResult.page}
+          pageSize={rosterResult.pageSize}
           searchQuery={searchQuery}
           workspaceId={workspace.id}
         />

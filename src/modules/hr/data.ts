@@ -26,36 +26,42 @@ export async function getKnownMembers(): Promise<MemberIdentity[]> {
 export async function getMandateRoster(
   mandateId: string,
   searchQuery = "",
-): Promise<MemberRosterRow[]> {
+  page = 1,
+  pageSize = 50,
+): Promise<{ rows: MemberRosterRow[]; total: number; page: number; pageSize: number }> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const normalizedQuery = searchQuery.trim().slice(0, 200);
+  const safePage = Math.max(1, Math.trunc(page));
+  const offset = (safePage - 1) * pageSize;
+  let query = supabase
     .from("mandate_members")
     .select(
       "id, registered_at, member:members!inner(id, full_name, ieee_id, created_at, updated_at)",
+      { count: "exact" },
     )
     .eq("mandate_id", mandateId)
-    .order("registered_at", { ascending: false });
+    .order("registered_at", { ascending: false })
+    .range(offset, offset + pageSize - 1);
 
-  if (error || !data) {
-    return [];
+  if (normalizedQuery) {
+    const escaped = normalizedQuery.replaceAll("%", "\\%").replaceAll(",", "\\,");
+    query = query.or(`full_name.ilike.%${escaped}%,ieee_id.ilike.%${escaped}%`, {
+      referencedTable: "members",
+    });
   }
 
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const { data, error, count } = await query;
 
-  return data.flatMap((registration) => {
+  if (error || !data) {
+    return { rows: [], total: 0, page: safePage, pageSize };
+  }
+
+  const rows = data.flatMap((registration) => {
     const member = Array.isArray(registration.member)
       ? registration.member[0]
       : registration.member;
 
     if (!member) {
-      return [];
-    }
-
-    if (
-      normalizedQuery &&
-      !member.full_name.toLocaleLowerCase().includes(normalizedQuery) &&
-      !member.ieee_id.toLocaleLowerCase().includes(normalizedQuery)
-    ) {
       return [];
     }
 
@@ -71,4 +77,6 @@ export async function getMandateRoster(
       },
     ];
   });
+
+  return { rows, total: count ?? rows.length, page: safePage, pageSize };
 }

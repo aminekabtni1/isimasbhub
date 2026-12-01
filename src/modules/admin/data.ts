@@ -18,7 +18,7 @@ export async function getAdministrationData(){
     const admin=createAdminClient();
     const [accounts,users,buckets]=await Promise.all([
       admin.from("officer_accounts").select("id,username,is_active"),
-      admin.auth.admin.listUsers({page:1,perPage:1000}),
+      admin.auth.admin.listUsers({page:1,perPage:50}),
       admin.storage.listBuckets(),
     ]);
     officerRows=accounts.data??[];authUsers=users.data.users;authAvailable=!users.error;storageAvailable=!buckets.error&&buckets.data.some(bucket=>bucket.id==="documents"&&!bucket.public);

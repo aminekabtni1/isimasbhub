@@ -33,7 +33,15 @@ export async function GET(
     return NextResponse.json({ error: "Invalid mandate" }, { status: 400 });
   }
 
-  const roster = await getMandateRoster(mandate.id);
+  const pageSize = 1_000;
+  const firstPage = await getMandateRoster(mandate.id, "", 1, pageSize);
+  const pageCount = Math.ceil(firstPage.total / pageSize);
+  const remainingPages = await Promise.all(
+    Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) =>
+      getMandateRoster(mandate.id, "", index + 2, pageSize),
+    ),
+  );
+  const roster = [firstPage, ...remainingPages].flatMap((page) => page.rows);
   const csv = serializeMemberCsv(
     roster.map((member) => ({ fullName: member.fullName, ieeeId: member.ieeeId })),
   );

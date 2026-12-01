@@ -22,6 +22,7 @@ export function WorkspaceNavigation({
                 key={workspace.id}
                 href={`/workspace/${workspace.id}`}
                 aria-current={isCurrent ? "page" : undefined}
+                prefetch={!isCurrent && workspaces.length <= 5}
                 className={cn(
                   "rounded-lg px-3 py-2 text-sm transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/15",
                   isCurrent

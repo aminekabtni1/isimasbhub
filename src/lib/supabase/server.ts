@@ -2,10 +2,11 @@ import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 import { env } from "@/config/env";
 
-export async function createClient() {
+async function createServerSupabaseClient() {
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -30,3 +31,7 @@ export async function createClient() {
     },
   );
 }
+
+// React cache is request-scoped in the App Router. This reuses one cookie-aware
+// client within a render/action without sharing private sessions across requests.
+export const createClient = cache(createServerSupabaseClient);

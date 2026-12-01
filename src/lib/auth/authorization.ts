@@ -40,17 +40,19 @@ export type MandateSummary = {
 
 async function loadAuthorizedOfficer(): Promise<AuthorizedOfficer | null> {
   const supabase = await createClient();
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  const user = userData.user;
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const userEmail = typeof claims?.email === "string" ? claims.email : null;
 
-  if (userError || !user) {
+  if (claimsError || !userId || !userEmail) {
     return null;
   }
 
   const { data: account, error: accountError } = await supabase
     .from("officer_accounts")
-    .select("id, username, role, unit_id, is_active")
-    .eq("id", user.id)
+    .select("id, username, role, unit_id, is_active, unit:organizational_units(code)")
+    .eq("id", userId)
     .maybeSingle();
 
   if (accountError || !account || !account.is_active) {
@@ -61,19 +63,15 @@ async function loadAuthorizedOfficer(): Promise<AuthorizedOfficer | null> {
 
   if (
     !mappedIdentity ||
-    mappedIdentity.email !== user.email ||
+    mappedIdentity.email !== userEmail ||
     mappedIdentity.role !== account.role
   ) {
     return null;
   }
 
-  const { data: unit, error: unitError } = await supabase
-    .from("organizational_units")
-    .select("code")
-    .eq("id", account.unit_id)
-    .maybeSingle();
+  const unit = Array.isArray(account.unit) ? account.unit[0] : account.unit;
 
-  if (unitError || !unit || unit.code !== mappedIdentity.unitCode) {
+  if (!unit || unit.code !== mappedIdentity.unitCode) {
     return null;
   }
 
@@ -101,28 +99,7 @@ export async function requireAuthorizedOfficer() {
   return officer;
 }
 
-export async function getPrimaryWorkspace(officer: AuthorizedOfficer) {
-  const supabase = await createClient();
-  const { data: workspace, error } = await supabase
-    .from("workspaces")
-    .select("id, name, type, unit_id")
-    .eq("unit_id", officer.unitId)
-    .eq("type", officer.primaryWorkspaceType)
-    .maybeSingle();
-
-  if (error || !workspace) {
-    return null;
-  }
-
-  return {
-    id: workspace.id,
-    name: workspace.name,
-    type: workspace.type as WorkspaceType,
-    unitId: workspace.unit_id,
-  } satisfies AuthorizedWorkspace;
-}
-
-export async function getAccessibleWorkspaces(officer: AuthorizedOfficer) {
+const loadAccessibleWorkspaces = cache(async (role: OfficerRole, unitId: string) => {
   const supabase = await createClient();
   const { data: workspaces, error } = await supabase
     .from("workspaces")
@@ -143,10 +120,22 @@ export async function getAccessibleWorkspaces(officer: AuthorizedOfficer) {
           unitId: workspace.unit_id,
         }) satisfies AuthorizedWorkspace,
     )
-    .filter((workspace) => canAccessWorkspace(officer, workspace));
+    .filter((workspace) => canAccessWorkspace({ role, unitId }, workspace));
+});
+
+export function getAccessibleWorkspaces(officer: AuthorizedOfficer) {
+  return loadAccessibleWorkspaces(officer.role, officer.unitId);
 }
 
-export async function getMandates(): Promise<MandateSummary[]> {
+export async function getPrimaryWorkspace(officer: AuthorizedOfficer) {
+  const workspaces = await getAccessibleWorkspaces(officer);
+  return workspaces.find(
+    (workspace) =>
+      workspace.unitId === officer.unitId && workspace.type === officer.primaryWorkspaceType,
+  ) ?? null;
+}
+
+const loadMandates = cache(async (): Promise<MandateSummary[]> => {
   const supabase = await createClient();
   const { data: mandates, error } = await supabase
     .from("mandates")
@@ -164,31 +153,14 @@ export async function getMandates(): Promise<MandateSummary[]> {
     startDate: mandate.start_date,
     status: mandate.status as MandateSummary["status"],
   }));
-}
+});
+
+export const getMandates = loadMandates;
 
 export async function getAuthorizedWorkspace(
   workspaceId: string,
   officer: AuthorizedOfficer,
 ) {
-  const supabase = await createClient();
-  const { data: workspace, error } = await supabase
-    .from("workspaces")
-    .select("id, name, type, unit_id")
-    .eq("id", workspaceId)
-    .maybeSingle();
-
-  if (error || !workspace) {
-    return null;
-  }
-
-  const authorizedWorkspace = {
-    id: workspace.id,
-    name: workspace.name,
-    type: workspace.type as WorkspaceType,
-    unitId: workspace.unit_id,
-  } satisfies AuthorizedWorkspace;
-
-  return canAccessWorkspace(officer, authorizedWorkspace)
-    ? authorizedWorkspace
-    : null;
+  const workspaces = await getAccessibleWorkspaces(officer);
+  return workspaces.find((workspace) => workspace.id === workspaceId) ?? null;
 }
