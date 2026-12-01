@@ -144,6 +144,21 @@
   opacity: 0.55;
 }
 
+.workspace-surface * {
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+  scrollbar-width: thin;
+}
+
+.workspace-surface *::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.workspace-surface *::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+}
+
 dialog::backdrop {
   animation: workspace-fade-in 160ms ease-out;
 }

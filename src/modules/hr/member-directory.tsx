@@ -1,4 +1,4 @@
-import { Archive, Award, CalendarDays, Download, Eye, Search, UsersRound } from "lucide-react";
+import { Archive, Award, CalendarDays, Download, Eye, Search } from "lucide-react";
 import Link from "next/link";
 
 import { DataTable, Table, TableCell, TableHead } from "@/components/ui/data-table";
@@ -40,22 +40,16 @@ export function MemberDirectory({
   const writable = canManage && !isArchived;
 
   return (
-    <div className="mx-auto max-w-[90rem] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-      <section className="rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.055] via-white/[0.025] to-transparent p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8 lg:p-10">
-        <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
-          <div className="max-w-3xl">
-            <div className="mb-6 flex size-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.055]">
-              <UsersRound className="size-5 text-zinc-300" aria-hidden="true" />
-            </div>
+    <div className="mx-auto max-w-[90rem] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 backdrop-blur-xl sm:p-6">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div>
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-zinc-500">
-              HR · Member management · {mandateName}
+              HR · {mandateName}
             </p>
-            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl lg:text-5xl">
-              Member directory
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-3xl">
+              Members
             </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-400">
-              Maintain durable IEEE member identities and mandate registrations.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {!canManage ? <AccessIndicator kind="read-only" /> : null}

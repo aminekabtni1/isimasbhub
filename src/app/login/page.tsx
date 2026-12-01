@@ -1,5 +1,3 @@
-import { ArrowRight } from "lucide-react";
-
 import { AppLogo } from "@/components/branding/app-logo";
 import { Button } from "@/components/ui/button";
 import { getAuthorizedOfficer } from "@/lib/auth/authorization";
@@ -46,19 +44,13 @@ export default async function LoginPage({
       />
 
       <section className="relative w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.055] p-7 shadow-2xl shadow-black/70 backdrop-blur-xl sm:p-10">
-        <div className="mb-10">
-          <div className="mb-7 flex h-16 w-40 items-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 sm:h-[4.5rem] sm:w-44">
+        <div className="mb-8">
+          <div className="mb-6 flex h-16 w-40 items-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 sm:h-[4.5rem] sm:w-44">
             <AppLogo priority className="w-full" />
           </div>
-          <p className="mb-3 text-xs font-medium uppercase tracking-[0.24em] text-zinc-500">
-            IEEE ISIMA Student Branch
-          </p>
           <h1 className="text-3xl font-semibold tracking-tight text-white">
-            Officer access
+            Sign in
           </h1>
-          <p className="mt-3 text-sm leading-6 text-zinc-400">
-            Sign in with the credentials assigned to your position.
-          </p>
         </div>
 
         {message ? (
@@ -110,13 +102,9 @@ export default async function LoginPage({
             className="mt-2 h-12 w-full rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white"
           >
             Sign in
-            <ArrowRight aria-hidden="true" />
           </Button>
         </form>
 
-        <p className="mt-8 border-t border-white/10 pt-6 text-center text-xs leading-5 text-zinc-600">
-          Authorized officers only. Registration and password recovery are not public.
-        </p>
       </section>
     </main>
   );
