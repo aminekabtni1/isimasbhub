@@ -1,4 +1,4 @@
-import { Award, CalendarDays, Download, Eye, Search, UsersRound } from "lucide-react";
+import { Archive, Award, CalendarDays, Download, Eye, Search, UsersRound } from "lucide-react";
 
 import { DataTable, Table, TableCell, TableHead } from "@/components/ui/data-table";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -58,6 +58,9 @@ export function MemberDirectory({
             </a>
             <a href={`/workspace/${workspaceId}/scores?mandate=${encodeURIComponent(mandateId)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white">
               <Award className="size-4" aria-hidden="true" />Scores
+            </a>
+            <a href={`/workspace/${workspaceId}/documents?mandate=${encodeURIComponent(mandateId)}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.06] hover:text-white">
+              <Archive className="size-4" aria-hidden="true" />Documents
             </a>
             {writable ? (
               <>

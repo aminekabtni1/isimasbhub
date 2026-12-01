@@ -211,3 +211,18 @@ values are immutable through officer table permissions; the workflow never
 creates members or rewrites a submitted IEEE ID. Confirmed attendance has a
 database uniqueness constraint per event and member, so importing the same CSV
 again cannot duplicate attendance.
+
+## Step 11 shared Event Funding
+
+Each organizational unit has one Funding workspace shared by its Secretary and
+Treasurer. The active mandate contains a default `Funding Files` category, and
+either officer can create event-specific folders with an optional link to an HR
+event in the same unit and mandate. Documents use the existing private Storage
+bucket, immutable version rows, soft deletion and restoration; both roles see the
+same document records and object paths.
+
+Funding archives show uploader attribution, creation and modification dates, and
+complete version history. Executive access is read-only, archived mandates are
+immutable, and RLS prevents cross-unit access. Treasurer accounts can be created
+individually from a trusted terminal with `npm run provision:<unit>-treasurer`,
+where `<unit>` is `sb`, `cs`, `cis`, `ras`, or `wie`.

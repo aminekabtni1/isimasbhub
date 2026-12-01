@@ -203,6 +203,9 @@ export default async function ProtectedWorkspacePage({
               Workspace folders
             </h2>
             <div className="mt-5 space-y-4">
+              {selectedMandate ? <a href={`/workspace/${workspace.id}/documents?mandate=${selectedMandate.id}`} className="block rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm font-medium text-zinc-200 transition hover:bg-white/[0.06]">Open document archive</a> : null}
+              {selectedMandate && workspace.type === "SECRETARY" ? <a href={`/workspace/${workspace.id}/secretary?mandate=${selectedMandate.id}`} className="block rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm font-medium text-zinc-200 transition hover:bg-white/[0.06]">Open Secretary module</a> : null}
+              {selectedMandate && workspace.type === "TREASURER" ? <a href={`/workspace/${workspace.id}/treasurer?mandate=${selectedMandate.id}`} className="block rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm font-medium text-zinc-200 transition hover:bg-white/[0.06]">Open Treasurer module</a> : null}
               <DocumentFolderCard
                 title={workspace.name}
                 description="No document categories have been configured for this workspace yet."

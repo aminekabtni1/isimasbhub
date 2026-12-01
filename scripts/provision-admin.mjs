@@ -19,6 +19,61 @@ const POSITIONS = Object.freeze({
     username: "sb_hr",
     workspaceType: "HR",
   }),
+  sb_secretary: Object.freeze({
+    email: "sb_secretary@officers.isima-sbhub.internal",
+    label: "SB Secretary",
+    role: "SECRETARY",
+    unitCode: "SB",
+    username: "sb_secretary",
+    workspaceType: "SECRETARY",
+  }),
+  cs_secretary: Object.freeze({
+    email: "cs_secretary@officers.isima-sbhub.internal",
+    label: "CS Secretary",
+    role: "SECRETARY",
+    unitCode: "CS",
+    username: "cs_secretary",
+    workspaceType: "SECRETARY",
+  }),
+  cis_secretary: Object.freeze({
+    email: "cis_secretary@officers.isima-sbhub.internal",
+    label: "CIS Secretary",
+    role: "SECRETARY",
+    unitCode: "CIS",
+    username: "cis_secretary",
+    workspaceType: "SECRETARY",
+  }),
+  ras_secretary: Object.freeze({
+    email: "ras_secretary@officers.isima-sbhub.internal",
+    label: "RAS Secretary",
+    role: "SECRETARY",
+    unitCode: "RAS",
+    username: "ras_secretary",
+    workspaceType: "SECRETARY",
+  }),
+  wie_secretary: Object.freeze({
+    email: "wie_secretary@officers.isima-sbhub.internal",
+    label: "WIE Secretary",
+    role: "SECRETARY",
+    unitCode: "WIE",
+    username: "wie_secretary",
+    workspaceType: "SECRETARY",
+  }),
+  sb_treasurer: Object.freeze({
+    email: "sb_treasurer@officers.isima-sbhub.internal", label: "SB Treasurer", role: "TREASURER", unitCode: "SB", username: "sb_treasurer", workspaceType: "TREASURER",
+  }),
+  cs_treasurer: Object.freeze({
+    email: "cs_treasurer@officers.isima-sbhub.internal", label: "CS Treasurer", role: "TREASURER", unitCode: "CS", username: "cs_treasurer", workspaceType: "TREASURER",
+  }),
+  cis_treasurer: Object.freeze({
+    email: "cis_treasurer@officers.isima-sbhub.internal", label: "CIS Treasurer", role: "TREASURER", unitCode: "CIS", username: "cis_treasurer", workspaceType: "TREASURER",
+  }),
+  ras_treasurer: Object.freeze({
+    email: "ras_treasurer@officers.isima-sbhub.internal", label: "RAS Treasurer", role: "TREASURER", unitCode: "RAS", username: "ras_treasurer", workspaceType: "TREASURER",
+  }),
+  wie_treasurer: Object.freeze({
+    email: "wie_treasurer@officers.isima-sbhub.internal", label: "WIE Treasurer", role: "TREASURER", unitCode: "WIE", username: "wie_treasurer", workspaceType: "TREASURER",
+  }),
 });
 
 const positionName = process.argv[2] ?? "admin";
@@ -27,7 +82,7 @@ const PROJECT_REF = "ohljecebybnsrxneaban";
 const API_KEYS_URL = `https://supabase.com/dashboard/project/${PROJECT_REF}/settings/api-keys`;
 
 if (!POSITION) {
-  throw new Error("Unsupported position. Allowed values: admin, sb_hr.");
+  throw new Error(`Unsupported position. Allowed values: ${Object.keys(POSITIONS).join(", ")}.`);
 }
 
 function hasExpectedAuthIdentity(user) {
@@ -187,7 +242,9 @@ async function provision() {
     .single();
 
   if (unitError || !unit) {
-    throw new Error(`Could not resolve the SB unit: ${unitError?.message ?? "not found"}`);
+    throw new Error(
+      `Could not resolve the ${POSITION.unitCode} unit: ${unitError?.message ?? "not found"}`,
+    );
   }
 
   const { data: workspace, error: workspaceError } = await supabase
