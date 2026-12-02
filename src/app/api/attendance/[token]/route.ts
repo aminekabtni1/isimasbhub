@@ -3,12 +3,15 @@ import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createAttendanceFingerprint } from "@/modules/hr/attendance-rate-limit";
+import { validateCustomResponses } from "@/modules/hr/attendance-custom-fields";
+import type { AttendanceFormField } from "@/modules/hr/attendance-types";
 
 const tokenSchema = z.string().regex(/^[0-9a-f]{64}$/);
 const requestSchema = z.object({
-  fullName: z.string().trim().min(1).max(200),
-  ieeeId: z.string().trim().min(1).max(64),
-});
+  fullName: z.string().trim().max(200).default(""),
+  ieeeId: z.string().trim().max(64).default(""),
+  customResponses: z.array(z.object({ fieldId: z.string().uuid(), value: z.union([z.string().max(2000), z.boolean()]) })).max(40).default([]),
+}).refine((value) => value.fullName || value.ieeeId, "Provide a full name, an IEEE ID, or both.");
 
 export async function POST(
   request: Request,
@@ -24,7 +27,7 @@ export async function POST(
     return NextResponse.json({ message: "Invalid request format." }, { status: 415 });
   }
   const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 4096) {
+  if (Number.isFinite(contentLength) && contentLength > 32768) {
     return NextResponse.json({ message: "Request body is too large." }, { status: 413 });
   }
 
@@ -46,9 +49,15 @@ export async function POST(
     const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!secret) throw new Error("Server-side Supabase secret key is not configured.");
     const supabase = createAdminClient();
+    const { data: rawFields, error: fieldsError } = await supabase.rpc("get_public_attendance_fields", { event_token: token });
+    if (fieldsError) throw fieldsError;
+    const fields: AttendanceFormField[] = (rawFields ?? []).map((field: { id: string; label: string; field_type: AttendanceFormField["type"]; required: boolean; options: string[] | null; position: number }) => ({ id: field.id, label: field.label, type: field.field_type, required: field.required, options: field.options ?? [], position: field.position }));
+    const custom = validateCustomResponses(fields, input.data.customResponses);
+    if (custom.error) return NextResponse.json({ message: custom.error }, { status: 400 });
     const fingerprint = createAttendanceFingerprint({
       token,
       ieeeId: input.data.ieeeId,
+      fullName: input.data.fullName,
       secret,
     });
     const { error } = await supabase.rpc("submit_public_attendance", {
@@ -56,6 +65,7 @@ export async function POST(
       full_name: input.data.fullName,
       ieee_id: input.data.ieeeId,
       request_fingerprint: fingerprint,
+      custom_responses: input.data.customResponses,
     });
 
     if (error) {
@@ -67,7 +77,7 @@ export async function POST(
       }
       if (error.message.includes("rate_limit_exceeded")) {
         return NextResponse.json(
-          { message: "Too many attempts for this IEEE ID. Please wait before trying again." },
+          { message: "This attendee was submitted recently. Please wait before trying again." },
           { status: 429, headers: { "Retry-After": "600" } },
         );
       }

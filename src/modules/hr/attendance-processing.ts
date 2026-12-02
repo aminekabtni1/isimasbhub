@@ -7,6 +7,7 @@ export async function processAttendanceSubmission({
   actorId,
   eventId,
   fingerprint,
+  customResponses = [],
   fullName,
   ieeeId,
   source,
@@ -15,6 +16,7 @@ export async function processAttendanceSubmission({
   actorId?: string | null;
   eventId: string;
   fingerprint?: string | null;
+  customResponses?: Array<{ fieldId: string; value: string | boolean }>;
   fullName: string;
   ieeeId: string;
   source: "qr" | "csv" | "manual";
@@ -61,8 +63,8 @@ export async function processAttendanceSubmission({
       name_similarity: decision.nameSimilarity,
       request_fingerprint: fingerprint ?? null,
       source,
-      submitted_full_name: fullName,
-      submitted_ieee_id: ieeeId,
+      submitted_full_name: fullName || null,
+      submitted_ieee_id: ieeeId || null,
     })
     .select("id")
     .single();
@@ -73,16 +75,22 @@ export async function processAttendanceSubmission({
 
   let attendanceCreated = false;
 
-  if (decision.status === "auto_confirmed" && decision.matchedMemberId) {
-    const { error: attendanceError } = await supabase.from("attendance").insert({
+  {
+    const { data: attendance, error: attendanceError } = await supabase.from("attendance").insert({
+      attendee_full_name: fullName || ieeeId,
+      attendee_ieee_id: ieeeId || null,
       event_id: eventId,
-      member_id: decision.matchedMemberId,
+      member_id: decision.status === "auto_confirmed" ? decision.matchedMemberId : null,
       recorded_by: actorId ?? null,
       submission_id: submission.id,
-    });
+    }).select("id").single();
 
-    if (!attendanceError) {
+    if (!attendanceError && attendance) {
       attendanceCreated = true;
+      if (customResponses.length) {
+        const { error: customError } = await supabase.rpc("update_attendance_custom_responses", { attendance_id: attendance.id, event_id: eventId, responses: customResponses, reason: "Initial attendance registration" });
+        if (customError) throw new Error("Attendance was saved but custom responses require correction.");
+      }
     } else if (attendanceError.code !== "23505") {
       await supabase
         .from("attendance_submissions")
@@ -91,7 +99,7 @@ export async function processAttendanceSubmission({
           match_status: "pending",
         })
         .eq("id", submission.id);
-      throw new Error("Submission saved for HR review; attendance was not confirmed.");
+      throw new Error("Submission saved, but the attendance record requires HR review.");
     }
   }
 

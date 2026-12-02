@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { getAuthorizedOfficer, getAuthorizedWorkspace } from "@/lib/auth/authorization";
-import { getAttendanceEvent, getConfirmedAttendance } from "@/modules/hr/attendance-data";
-import { serializeMemberCsv } from "@/modules/hr/csv";
+import { getAttendanceEvent, getConfirmedAttendance, getAttendanceFormFields } from "@/modules/hr/attendance-data";
+import { serializeConfigurableAttendanceCsv } from "@/modules/hr/csv";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ eventId: string; workspaceId: string }> }) {
   const officer = await getAuthorizedOfficer();
@@ -13,7 +13,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ eve
   const event = await getAttendanceEvent(eventId);
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const attendance = await getConfirmedAttendance(eventId);
-  const csv = serializeMemberCsv(attendance.map((record) => ({ fullName: record.member.fullName, ieeeId: record.member.ieeeId })));
+  const fields = await getAttendanceFormFields(eventId, true);
+  const csv = serializeConfigurableAttendanceCsv(attendance.filter((record) => !record.invalidatedAt).map((record) => ({ fullName: record.attendeeFullName, ieeeId: record.attendeeIeeeId, responses: record.customResponses })), fields);
   const safeName = event.name.replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase();
   return new NextResponse(csv, { headers: { "Cache-Control": "private, no-store", "Content-Disposition": `attachment; filename="${safeName || "event"}-attendance.csv"`, "Content-Type": "text/csv; charset=utf-8" } });
 }

@@ -5,6 +5,7 @@ import { AppLogo } from "@/components/branding/app-logo";
 import { createPublicClient } from "@/lib/supabase/public";
 
 import { PublicAttendanceForm } from "./public-attendance-form";
+import type { AttendanceFormField } from "@/modules/hr/attendance-types";
 
 export const instant = false;
 
@@ -20,19 +21,23 @@ export default async function AttendancePage({
     attendance_open: boolean;
     event_date: string;
     name: string;
+    full_name_required: boolean;
+    ieee_id_required: boolean;
     unit: { code: string; name: string } | { code: string; name: string }[];
   } | null = null;
+  let fields: AttendanceFormField[] = [];
   try {
     const supabase = createPublicClient();
-    const result = await supabase.rpc("get_public_attendance_event", {
-      event_token: token,
-    });
+    const [result, fieldsResult] = await Promise.all([supabase.rpc("get_public_attendance_event", { event_token: token }), supabase.rpc("get_public_attendance_fields", { event_token: token })]);
+    fields = (fieldsResult.data ?? []).map((field: { id: string; label: string; field_type: AttendanceFormField["type"]; required: boolean; options: string[] | null; position: number }) => ({ id: field.id, label: field.label, type: field.field_type, required: field.required, options: field.options ?? [], position: field.position }));
     const publicEvent = result.data?.[0];
     event = publicEvent
       ? {
           attendance_open: publicEvent.attendance_open,
           event_date: publicEvent.event_date,
           name: publicEvent.name,
+          full_name_required: publicEvent.full_name_required,
+          ieee_id_required: publicEvent.ieee_id_required,
           unit: { code: publicEvent.unit_code, name: publicEvent.unit_code },
         }
       : null;
@@ -60,7 +65,7 @@ export default async function AttendancePage({
           </div>
         </div>
         {event.attendance_open ? (
-          <PublicAttendanceForm token={token} />
+          <PublicAttendanceForm token={token} fullNameRequired={event.full_name_required} ieeeIdRequired={event.ieee_id_required} fields={fields} />
         ) : (
           <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-6 text-center">
             <LockKeyhole className="mx-auto size-5 text-zinc-500" aria-hidden="true" />

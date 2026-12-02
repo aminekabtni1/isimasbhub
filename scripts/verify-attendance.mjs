@@ -8,6 +8,8 @@ import {
   similarity,
 } from "../src/modules/hr/similarity.ts";
 import { createAttendanceFingerprint } from "../src/modules/hr/attendance-rate-limit.ts";
+import { parseAttendanceCsv, serializeAttendanceCsv, parseConfigurableAttendanceCsv, serializeConfigurableAttendanceCsv } from "../src/modules/hr/csv.ts";
+import { validateCustomResponses } from "../src/modules/hr/attendance-custom-fields.ts";
 
 const members = [
   {
@@ -54,22 +56,42 @@ assert.match(svg, /<svg/);
 assert.match(svg, /<path/);
 
 const fingerprintA = createAttendanceFingerprint({
+  fullName: "Amina El Mansouri",
   token: "a".repeat(64),
   ieeeId: "00123456",
   secret: "verification-only-secret",
 });
 const fingerprintB = createAttendanceFingerprint({
+  fullName: "Another Guest",
   token: "a".repeat(64),
   ieeeId: "00999999",
   secret: "verification-only-secret",
 });
 const fingerprintARepeat = createAttendanceFingerprint({
+  fullName: "Amina El Mansouri",
   token: "a".repeat(64),
   ieeeId: "00123456",
   secret: "verification-only-secret",
 });
 assert.notEqual(fingerprintA, fingerprintB);
 assert.equal(fingerprintA, fingerprintARepeat);
+const guestA = createAttendanceFingerprint({
+  fullName: "Campus Guest A", ieeeId: "", token: "a".repeat(64), secret: "verification-only-secret",
+});
+const guestB = createAttendanceFingerprint({
+  fullName: "Campus Guest B", ieeeId: "", token: "a".repeat(64), secret: "verification-only-secret",
+});
+assert.notEqual(guestA, guestB);
+const guestCsv = parseAttendanceCsv("full_name,ieee_id\nCampus Guest,\n,000123\n,");
+assert.equal(guestCsv.records.length, 2);
+assert.equal(guestCsv.issues.length, 0);
+assert.match(serializeAttendanceCsv([{ fullName: "Campus Guest", ieeeId: null }]), /"Campus Guest",""/);
+const customFields = [{ id: "22222222-2222-4222-8222-222222222222", label: "Track", type: "dropdown", required: true, options: ["Technical", "Leadership"], position: 0 }];
+const customCsv = parseConfigurableAttendanceCsv("full_name,ieee_id,Track\nCampus Guest,,Technical", customFields);
+assert.equal(customCsv.records.length, 1);
+assert.equal(validateCustomResponses(customFields, customCsv.records[0].customResponses).error, undefined);
+assert.match(serializeConfigurableAttendanceCsv([{ fullName: "Campus Guest", ieeeId: null, responses: [{ fieldId: customFields[0].id, value: "Technical" }] }], customFields), /Track/);
+assert.match(validateCustomResponses(customFields, []).error, /required/);
 
 console.log(
   "Attendance similarity decisions, static QR generation, and per-attendee rate-limit fingerprints passed.",

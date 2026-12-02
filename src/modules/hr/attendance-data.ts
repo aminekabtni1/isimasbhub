@@ -5,10 +5,19 @@ import type {
   AttendanceEvent,
   AttendanceSubmission,
   ConfirmedAttendance,
+  AttendanceFormField,
 } from "@/modules/hr/attendance-types";
 
 function firstRelation<T>(value: T | T[] | null): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+export async function getAttendanceFormFields(eventId: string, includeDeleted = false): Promise<AttendanceFormField[]> {
+  const supabase = await createClient();
+  let query = supabase.from("attendance_form_fields").select("id,label,field_type,required,options,position,deleted_at").eq("event_id", eventId).order("position");
+  if (!includeDeleted) query = query.is("deleted_at", null);
+  const { data, error } = await query;
+  return error ? [] : (data ?? []).map((field) => ({ id: field.id, label: field.label, type: field.field_type as AttendanceFormField["type"], required: field.required, options: Array.isArray(field.options) ? field.options.filter((option): option is string => typeof option === "string") : [], position: field.position, deletedAt: field.deleted_at }));
 }
 
 export async function getOrganizationalUnits() {
@@ -26,7 +35,7 @@ export async function getAttendanceEvents(mandateId: string): Promise<Attendance
   const { data, error } = await supabase
     .from("events")
     .select(
-      "id, mandate_id, unit_id, name, event_date, attendance_points, attendance_open, public_token, created_at, updated_at, deleted_at, deleted_by, unit:organizational_units!inner(code, name), mandate:mandates!inner(name, status)",
+      "id, mandate_id, unit_id, name, event_date, attendance_points, attendance_open, full_name_required, ieee_id_required, public_token, created_at, updated_at, deleted_at, deleted_by, unit:organizational_units!inner(code, name), mandate:mandates!inner(name, status)",
     )
     .eq("mandate_id", mandateId)
     .is("deleted_at", null)
@@ -40,6 +49,8 @@ export async function getAttendanceEvents(mandateId: string): Promise<Attendance
     return {
       attendanceOpen: event.attendance_open,
       attendancePoints: event.attendance_points,
+      fullNameRequired: event.full_name_required,
+      ieeeIdRequired: event.ieee_id_required,
       createdAt: event.created_at,
       deletedAt: event.deleted_at,
       deletedBy: event.deleted_by,
@@ -65,7 +76,7 @@ export async function getDeletedAttendanceEvents(
   const { data, error } = await supabase
     .from("events")
     .select(
-      "id, mandate_id, unit_id, name, event_date, attendance_points, attendance_open, public_token, created_at, updated_at, deleted_at, deleted_by, unit:organizational_units!inner(code, name), mandate:mandates!inner(name, status)",
+      "id, mandate_id, unit_id, name, event_date, attendance_points, attendance_open, full_name_required, ieee_id_required, public_token, created_at, updated_at, deleted_at, deleted_by, unit:organizational_units!inner(code, name), mandate:mandates!inner(name, status)",
     )
     .eq("mandate_id", mandateId)
     .not("deleted_at", "is", null)
@@ -79,6 +90,8 @@ export async function getDeletedAttendanceEvents(
     return {
       attendanceOpen: event.attendance_open,
       attendancePoints: event.attendance_points,
+      fullNameRequired: event.full_name_required,
+      ieeeIdRequired: event.ieee_id_required,
       createdAt: event.created_at,
       deletedAt: event.deleted_at,
       deletedBy: event.deleted_by,
@@ -102,7 +115,7 @@ export async function getAttendanceEvent(eventId: string): Promise<AttendanceEve
   const { data: event, error } = await supabase
     .from("events")
     .select(
-      "id, mandate_id, unit_id, name, event_date, attendance_points, attendance_open, public_token, created_at, updated_at, deleted_at, deleted_by, unit:organizational_units!inner(code, name), mandate:mandates!inner(name, status)",
+      "id, mandate_id, unit_id, name, event_date, attendance_points, attendance_open, full_name_required, ieee_id_required, public_token, created_at, updated_at, deleted_at, deleted_by, unit:organizational_units!inner(code, name), mandate:mandates!inner(name, status)",
     )
     .eq("id", eventId)
     .is("deleted_at", null)
@@ -115,6 +128,8 @@ export async function getAttendanceEvent(eventId: string): Promise<AttendanceEve
   return {
     attendanceOpen: event.attendance_open,
     attendancePoints: event.attendance_points,
+    fullNameRequired: event.full_name_required,
+    ieeeIdRequired: event.ieee_id_required,
     createdAt: event.created_at,
     deletedAt: event.deleted_at,
     deletedBy: event.deleted_by,
@@ -179,28 +194,30 @@ export async function getConfirmedAttendance(
   const { data, error } = await supabase
     .from("attendance")
     .select(
-      "id, submission_id, confirmed_at, member:members!inner(id, full_name, ieee_id, created_at, updated_at)",
+      "id, submission_id, attendee_full_name, attendee_ieee_id, confirmed_at, invalidated_at, member:members(id, full_name, ieee_id, created_at, updated_at), responses:attendance_custom_responses(field_id,field_label,field_type,response)",
     )
     .eq("event_id", eventId)
-    .is("invalidated_at", null)
     .order("confirmed_at", { ascending: false });
 
   if (error || !data) return [];
 
-  return data.flatMap((record) => {
+  return data.map((record) => {
     const member = firstRelation(record.member);
-    if (!member) return [];
-    return [{
+    return {
+      attendeeFullName: record.attendee_full_name,
+      attendeeIeeeId: record.attendee_ieee_id,
       confirmedAt: record.confirmed_at,
       id: record.id,
-      member: {
+      invalidatedAt: record.invalidated_at,
+      member: member ? {
         createdAt: member.created_at,
         fullName: member.full_name,
         ieeeId: member.ieee_id,
         id: member.id,
         updatedAt: member.updated_at,
-      },
+      } : null,
       submissionId: record.submission_id,
-    }];
+      customResponses: (record.responses ?? []).map((response) => ({ fieldId: response.field_id, label: response.field_label, type: response.field_type as import("@/modules/hr/attendance-types").AttendanceFieldType, value: response.response as string | boolean })),
+    };
   });
 }

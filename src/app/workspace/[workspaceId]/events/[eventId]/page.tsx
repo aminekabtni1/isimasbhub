@@ -15,10 +15,10 @@ import {
 import { getConfiguredAttendanceBaseUrl } from "@/lib/attendance-url";
 import { setAttendanceOpenAction } from "@/modules/hr/attendance-actions";
 import {
-  AttendanceAutoRefresh, CopyAttendanceLinkButton, DeleteEventDialog, FullscreenQrButton, ImportAttendanceDialog, ManualAttendanceDialog, ReviewAttendanceControls,
+  AttendanceAutoRefresh, CopyAttendanceLinkButton, DeleteEventDialog, EditAttendanceDialog, EventFormSettingsDialog, FullscreenQrButton, ImportAttendanceDialog, ManualAttendanceDialog, ReviewAttendanceControls,
 } from "@/modules/hr/attendance-controls";
 import {
-  getAttendanceEvent, getAttendanceSubmissions, getConfirmedAttendance,
+  getAttendanceEvent, getAttendanceSubmissions, getConfirmedAttendance, getAttendanceFormFields,
 } from "@/modules/hr/attendance-data";
 import { getKnownMembers } from "@/modules/hr/data";
 
@@ -30,9 +30,9 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
   const workspace = await getAuthorizedWorkspace(workspaceId, officer);
   if (!workspace || workspace.type !== "HR" || !["HR", "EXECUTIVE"].includes(officer.role)) notFound();
 
-  const [event, workspaces, mandates, submissions, confirmed, members] = await Promise.all([
+  const [event, workspaces, mandates, submissions, confirmed, members, formFields] = await Promise.all([
     getAttendanceEvent(eventId), getAccessibleWorkspaces(officer), getMandates(),
-    getAttendanceSubmissions(eventId), getConfirmedAttendance(eventId), getKnownMembers(),
+    getAttendanceSubmissions(eventId), getConfirmedAttendance(eventId), getKnownMembers(), getAttendanceFormFields(eventId),
   ]);
   if (!event) notFound();
   const canManage = officer.role === "HR" && event.mandateStatus === "active";
@@ -40,6 +40,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
   const qrPath = `${attendancePath}/qr`;
   const attendanceBaseUrl = getConfiguredAttendanceBaseUrl();
   const eventsPath = `/workspace/${workspace.id}/events?mandate=${event.mandateId}`;
+  const activeAttendance = confirmed.filter((record) => !record.invalidatedAt);
+  const matchedCount = activeAttendance.filter((record) => record.member).length;
 
   return (
     <WorkspaceShell currentWorkspaceId={workspace.id} mandates={mandates} officer={officer} selectedMandateId={event.mandateId} workspaces={workspaces}>
@@ -51,7 +53,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
             <div><p className="text-xs font-medium uppercase tracking-[0.2em] text-zinc-500">{event.unitCode} · {event.mandateName}</p><h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-3xl">{event.name}</h1><p className="mt-2 text-sm text-zinc-400">{new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(new Date(`${event.eventDate}T00:00:00`))} · {event.attendancePoints} points</p></div>
             <div className="flex flex-wrap gap-3">
               {!canManage ? <AccessIndicator kind={event.mandateStatus === "archived" ? "archived" : "read-only"} /> : null}
-              {canManage ? <><DeleteEventDialog eventId={event.id} eventsPath={eventsPath} workspaceId={workspace.id} /><ManualAttendanceDialog eventId={event.id} workspaceId={workspace.id} /><ImportAttendanceDialog eventId={event.id} workspaceId={workspace.id} /><form action={setAttendanceOpenAction}><input type="hidden" name="workspaceId" value={workspace.id} /><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="open" value={event.attendanceOpen ? "false" : "true"} /><Button type="submit" className={event.attendanceOpen ? "h-10 rounded-xl bg-zinc-800 text-white" : "h-10 rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white"}>{event.attendanceOpen ? "Close attendance" : "Open attendance"}</Button></form></> : null}
+              {canManage ? <><DeleteEventDialog eventId={event.id} eventsPath={eventsPath} workspaceId={workspace.id} /><EventFormSettingsDialog event={event} fields={formFields} workspaceId={workspace.id} /><ManualAttendanceDialog eventId={event.id} fields={formFields} workspaceId={workspace.id} /><ImportAttendanceDialog eventId={event.id} fields={formFields} workspaceId={workspace.id} /><form action={setAttendanceOpenAction}><input type="hidden" name="workspaceId" value={workspace.id} /><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="open" value={event.attendanceOpen ? "false" : "true"} /><Button type="submit" className={event.attendanceOpen ? "h-10 rounded-xl bg-zinc-800 text-white" : "h-10 rounded-xl bg-zinc-100 text-zinc-950 hover:bg-white"}>{event.attendanceOpen ? "Close attendance" : "Open attendance"}</Button></form></> : null}
             </div>
           </div>
         </section>
@@ -64,8 +66,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
           </GlassCard>
 
           <GlassCard className="min-w-0 p-5 sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-5"><div><p className="text-xs uppercase tracking-[0.16em] text-zinc-600">Confirmed attendance</p><h2 className="mt-2 text-xl font-semibold text-zinc-100">{confirmed.length} member{confirmed.length === 1 ? "" : "s"}</h2></div><a href={`/workspace/${workspace.id}/events/${event.id}/export`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm text-zinc-300"><Download className="size-4" />Export CSV</a></div>
-            {confirmed.length ? <DataTable className="mt-4 overflow-x-auto"><Table className="min-w-[34rem]"><thead><tr><TableHead>Member</TableHead><TableHead>IEEE ID</TableHead><TableHead>Confirmed</TableHead></tr></thead><tbody>{confirmed.map((record) => <tr key={record.id}><TableCell className="font-medium text-zinc-200">{record.member.fullName}</TableCell><TableCell className="font-mono">{record.member.ieeeId}</TableCell><TableCell>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(record.confirmedAt))}</TableCell></tr>)}</tbody></Table></DataTable> : <div className="mt-4"><EmptyState title="No confirmed attendance" description="Open attendance, add a record manually, or import a CSV." /></div>}
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-5"><div><p className="text-xs uppercase tracking-[0.16em] text-zinc-600">Attendance</p><h2 className="mt-2 text-xl font-semibold text-zinc-100">{activeAttendance.length} total · {matchedCount} members · {activeAttendance.length - matchedCount} guests</h2></div><a href={`/workspace/${workspace.id}/events/${event.id}/export`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm text-zinc-300"><Download className="size-4" />Export CSV</a></div>
+            {confirmed.length ? <DataTable className="mt-4 overflow-x-auto"><Table className="min-w-[42rem]"><thead><tr><TableHead>Attendee</TableHead><TableHead>IEEE ID</TableHead><TableHead>Status</TableHead><TableHead>Recorded</TableHead>{canManage ? <TableHead>Actions</TableHead> : null}</tr></thead><tbody>{confirmed.map((record) => <tr key={record.id} className={record.invalidatedAt ? "opacity-50" : undefined}><TableCell className="font-medium text-zinc-200">{record.attendeeFullName}{record.customResponses.length ? <dl className="mt-2 space-y-1 text-xs font-normal text-zinc-500">{record.customResponses.map((response) => <div key={response.fieldId}><dt className="inline">{response.label}: </dt><dd className="inline text-zinc-400">{typeof response.value === "boolean" ? response.value ? "Yes" : "No" : response.value}</dd></div>)}</dl> : null}</TableCell><TableCell className="font-mono">{record.attendeeIeeeId ?? "—"}</TableCell><TableCell>{record.invalidatedAt ? "Removed" : record.member ? "Member" : "Guest"}</TableCell><TableCell>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(record.confirmedAt))}</TableCell>{canManage ? <TableCell><EditAttendanceDialog record={record} eventId={event.id} fields={formFields} members={members} workspaceId={workspace.id} /></TableCell> : null}</tr>)}</tbody></Table></DataTable> : <div className="mt-4"><EmptyState title="No attendance" description="Open attendance, add a record manually, or import a CSV." /></div>}
           </GlassCard>
         </div>
 
