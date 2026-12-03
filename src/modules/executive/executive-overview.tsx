@@ -28,6 +28,6 @@ export function ExecutiveOverview({ workspace, workspaces, mandate, handoverCate
 
     <section className="mt-6"><h2 className="mb-3 text-sm font-medium text-zinc-400">Funding</h2><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{funding.map((item) => <AreaLink key={item.id} href={`/workspace/${item.id}/documents?${mandateQuery}`}>{workspaceLabel(item)}</AreaLink>)}</div></section>
 
-    <section className="mt-6"><h2 className="mb-3 text-sm font-medium text-zinc-400">Executive Files</h2><div className="grid gap-2 sm:grid-cols-2"><AreaLink href={`/workspace/${workspace.id}/documents?${mandateQuery}`}>Documents</AreaLink><AreaLink href={`/workspace/${workspace.id}/documents?${mandateQuery}${handoverCategoryId ? `&category=${handoverCategoryId}` : ""}`}>Handover</AreaLink></div></section>
+    <section className="mt-6"><h2 className="mb-3 text-sm font-medium text-zinc-400">Executive</h2><div className="grid gap-2 sm:grid-cols-3"><AreaLink href={`/workspace/${workspace.id}/funding-radar`}>Funding Radar</AreaLink><AreaLink href={`/workspace/${workspace.id}/documents?${mandateQuery}`}>Documents</AreaLink><AreaLink href={`/workspace/${workspace.id}/documents?${mandateQuery}${handoverCategoryId ? `&category=${handoverCategoryId}` : ""}`}>Handover</AreaLink></div></section>
   </div>;
 }

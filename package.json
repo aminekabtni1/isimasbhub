@@ -25,7 +25,12 @@
     "verify:attendance": "node --experimental-strip-types scripts/verify-attendance.mjs",
     "verify:authorization": "node --experimental-strip-types scripts/verify-workspace-authorization.mjs",
     "verify:admin-identities": "node --experimental-strip-types scripts/verify-admin-identities.mjs",
-    "verify:supabase": "node --env-file=.env.local scripts/verify-supabase.mjs"
+    "verify:supabase": "node --env-file=.env.local scripts/verify-supabase.mjs",
+    "verify:funding-radar": "node --experimental-strip-types scripts/verify-funding-radar.mjs",
+    "verify:funding-cron": "node --experimental-strip-types scripts/verify-funding-cron.mjs",
+    "verify:funding-timeout": "node --env-file=.env.local --experimental-strip-types scripts/verify-funding-timeout.mjs",
+    "funding-radar:dry-run": "node --env-file=.env.local --experimental-strip-types scripts/run-funding-radar.mjs --dry-run",
+    "funding-radar:run": "node --env-file=.env.local --experimental-strip-types scripts/run-funding-radar.mjs --persist"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

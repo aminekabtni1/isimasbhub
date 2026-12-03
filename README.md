@@ -37,6 +37,176 @@ npm run build
 - `src/modules`: isolated future business capabilities with explicit public APIs.
 - `scripts`: developer and CI verification utilities.
 
+## IEEE Funding Radar — Step 01
+
+The mandate-independent Funding Radar foundation is defined in
+`supabase/migrations/20261202193741_funding_radar_source_registry.sql`.
+It introduces `funding_sources` for verified official discovery endpoints and
+`funding_opportunities` for individual application cycles. Opportunities support
+unknown amounts and dates, recurring-program and cycle identifiers, stable
+deduplication keys, official announcement/application URLs, verification dates,
+unit eligibility, and lifecycle status.
+
+The initial registry contains 17 official sources across IEEE MGA and Students,
+Region 8 SAC, WIE, Young Professionals, Life Members, EPICS/IEEE Foundation,
+Educational Activities/TryEngineering, Humanitarian Technologies, SIGHT, HKN,
+ComSoc, Computer Society, SMC, and vTools eNotice. No funding-specific official
+RSS feed could be verified during Step 01, so all initial entries are marked for
+manual monitoring. This is deliberately conservative: future ingestion can
+enable automated sources individually without changing its architecture.
+
+Accessibility limitations include dynamically rendered opportunity directories,
+member-facing or third-party application portals, cycle-specific application
+links, e-mail-coordinated programs, and vTools announcements that are public only
+as individual notices rather than through a verified funding-only feed. Each
+source stores these limitations in `accessibility_notes`.
+
+RLS denies anonymous access. Active Executive officers can read sources and all
+opportunities. Active Web Manager (`ADMIN`) officers can maintain source
+configuration but cannot read funding opportunities. Other officer roles are
+denied. Automated opportunity upserts are exposed only through a private,
+service-role operation. No opportunity records are seeded in Step 01.
+
+## IEEE Funding Radar — Step 02
+
+The crawler is implemented in `src/modules/funding-radar`. It uses a small,
+adapter-oriented HTML/RSS pipeline with official-domain allowlisting, DNS-based
+SSRF protection, robots.txt checks, redirect validation, response size and time
+limits, bounded concurrency, retries, deterministic duplicate keys, and
+conservative evidence-based extraction. Unknown values remain null. Crawl
+failures update source health only; they never delete or close opportunities.
+
+Run a read-only live verification before persistence:
+
+```bash
+npm run funding-radar:dry-run
+```
+
+Persistence is explicit and requires the server-only Supabase secret:
+
+```bash
+npm run funding-radar:run
+```
+
+Both commands are restricted to the configured ISIMA SBHub project. Per-source
+adapter configuration, monitoring mode, check time, last success, and bounded
+failure details are recorded in the source registry. Public and authenticated
+clients cannot invoke ingestion; only the service role can execute the public
+server wrappers, which delegate to private database functions. No scheduler,
+user interface, or notification mechanism is included in this step.
+
+## IEEE Funding Radar — Step 03 daily monitoring
+
+Vercel invokes `GET /api/cron/funding-radar` with the Node.js runtime once per
+day using `0 6 * * *` (06:00 UTC, approximately 07:00 Tunisia). On the Hobby
+plan the invocation may occur anywhere in the surrounding hour. The existing
+`dub1` region remains configured in `vercel.json`. The function has a 60-second
+maximum duration and stops scheduling new source checks after a 45-second
+internal budget, allowing a partial run to be finalized safely.
+
+Production requires these Vercel environment variables:
+
+- `NEXT_PUBLIC_SUPABASE_URL` for project `ohljecebybnsrxneaban`.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for browser/server public operations.
+- `SUPABASE_SECRET_KEY` for server-only ingestion and the run ledger.
+- `CRON_SECRET` for the Vercel bearer header. Never prefix either secret with
+  `NEXT_PUBLIC_`.
+
+Generate a strong cron secret locally without storing it in shell history:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Add the generated value to Vercel's Production environment and `.env.local` for
+local testing. Do not commit either value. Test a running local application with:
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:CRON_SECRET" }
+Invoke-RestMethod -Uri http://localhost:3000/api/cron/funding-radar -Headers $headers
+```
+
+Missing configuration returns `503`; an absent or invalid bearer token returns
+`401`; an overlapping execution returns `409`. Authorization is checked before
+Supabase or any IEEE website is contacted.
+
+Every execution is stored in `funding_crawl_runs`, including timing, trigger,
+status, source counts, created/updated/duplicate opportunity counts, and bounded
+sanitized errors. A database lease prevents overlap. Expired leases are marked
+`interrupted` by the next invocation, so a terminated function cannot block the
+crawler permanently. `success`, `partial`, `failed`, and `interrupted` runs can
+be inspected by active Web Manager and Executive accounts; writes remain
+service-role-only.
+
+For troubleshooting, check the newest crawl run, then the affected source's
+`last_check_status` and `last_check_error`. Missing opportunities after a
+successful source snapshot are marked for manual verification rather than
+deleted or automatically closed. Manual-only sources remain excluded. Local
+read-only and persisted runs remain available through:
+
+```bash
+npm run funding-radar:dry-run
+npm run funding-radar:run
+```
+
+## IEEE Funding Radar — Step 04 Executive interface
+
+The Executive workspace links to a mandate-independent Funding Radar directory at
+`/workspace/[workspaceId]/funding-radar`. Access requires an active `EXECUTIVE`
+officer session and the assigned Executive workspace; other officers receive the
+same protected-route rejection used throughout SBHub.
+
+The page reads through the authenticated Supabase client and existing RLS policies.
+It provides server-side search, unit and status filters, sorting, pagination,
+opportunity evidence and official links, plus read-only crawler and source status.
+Archived duplicate extractions are excluded by default and remain available through
+the historical filters. No service-role credential is used by or exposed to the UI.
+
+### Funding Radar production deployment
+
+Set these encrypted Vercel environment variables before deploying:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://ohljecebybnsrxneaban.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
+CRON_SECRET=<at-least-32-random-bytes>
+ATTENDANCE_BASE_URL=https://isimasbhub.vercel.app
+```
+
+Generate `CRON_SECRET` locally with a cryptographically secure password manager or
+`openssl rand -hex 32`, then store it only in Vercel's encrypted environment settings.
+Never prefix it or `SUPABASE_SECRET_KEY` with `NEXT_PUBLIC_`. The repository's
+`vercel.json` keeps the function in `dub1` and schedules
+`/api/cron/funding-radar` at `0 6 * * *`, which is one daily invocation and is
+compatible with the Vercel Hobby cron limit. The endpoint has a 60-second function
+ceiling and the crawler stops starting work after a 45-second internal budget.
+
+Before deployment:
+
+1. Reconcile `supabase/migrations` with the hosted migration history.
+2. Configure all variables above for Production and redeploy after any change.
+3. Run `npm run funding-radar:run` once from a trusted environment and confirm the
+   resulting row in `funding_crawl_runs` completed successfully.
+4. Run `npm run verify:funding-radar`, `npm run verify:funding-cron`,
+   `npm run verify:funding-timeout`, `npm run verify:authorization`,
+   `npm run lint`, `npm run typecheck`, and `npm run build`.
+5. Sign in as `sb_executive` and smoke-test search, unit/status filters, sorting,
+   pagination, opportunity details and official HTTPS links at desktop and mobile
+   widths. Confirm every other officer role is rejected by the direct route.
+
+For a manual cron smoke test, send `Authorization: Bearer <CRON_SECRET>` to
+`GET /api/cron/funding-radar`. Missing secrets return `503`; invalid or malformed
+credentials return `401`. Do not place the secret in a URL, repository file, browser
+bundle or screenshot. A successful request writes an execution row; `409` means a
+valid crawler lease is already active. Expired leases are marked interrupted on the
+next run, so an interrupted invocation cannot permanently block daily monitoring.
+
+Vercel Cron runs only on production deployments, does not guarantee exact
+minute timing on Hobby, and shares the platform's function duration and usage
+limits. It is not a durable job queue; the database run ledger and idempotent
+upserts provide recovery and observability within those constraints.
+
 ## Step 02 database foundation
 
 The initial schema is versioned in
