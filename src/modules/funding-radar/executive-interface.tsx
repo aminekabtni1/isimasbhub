@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { DataTable, Table, TableCell, TableHead } from "@/components/ui/data-table";
 import { GlassCard } from "@/components/ui/glass-card";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 import {
@@ -119,8 +120,8 @@ export function FundingRadarInterface({
     <form action={root} className="mt-3 grid gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 md:grid-cols-[minmax(12rem,1fr)_12rem_11rem_auto]">
       {filters.unit !== "ALL" ? <input type="hidden" name="unit" value={filters.unit} /> : null}
       <label className="relative"><span className="sr-only">Search opportunities</span><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-600" /><input name="q" defaultValue={filters.query} placeholder="Search programs or organizations" className="h-10 w-full rounded-lg border border-white/10 bg-black/20 pl-9 pr-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white/20" /></label>
-      <label><span className="sr-only">Status</span><select name="status" defaultValue={filters.status} className="h-10 w-full rounded-lg border border-white/10 bg-[#101010] px-3 text-sm text-zinc-300 outline-none focus:border-white/20"><option value="current">Current</option><option value="open">Open</option><option value="upcoming">Upcoming</option><option value="verification">Requires verification</option><option value="stale">Stale</option><option value="closed">Closed</option><option value="archived">Archived duplicates</option><option value="history">All history</option></select></label>
-      <label><span className="sr-only">Sort</span><select name="sort" defaultValue={filters.sort} className="h-10 w-full rounded-lg border border-white/10 bg-[#101010] px-3 text-sm text-zinc-300 outline-none focus:border-white/20"><option value="discovered">Recently discovered</option><option value="deadline">Deadline</option><option value="amount">Funding amount</option></select></label>
+      <Select ariaLabel="Status" name="status" defaultValue={filters.status} className="w-full rounded-lg" options={[{ value: "current", label: "Current" }, { value: "open", label: "Open" }, { value: "upcoming", label: "Upcoming" }, { value: "verification", label: "Requires verification" }, { value: "stale", label: "Stale" }, { value: "closed", label: "Closed" }, { value: "archived", label: "Archived duplicates" }, { value: "history", label: "All history" }]} />
+      <Select ariaLabel="Sort opportunities" name="sort" defaultValue={filters.sort} className="w-full rounded-lg" options={[{ value: "discovered", label: "Recently discovered" }, { value: "deadline", label: "Deadline" }, { value: "amount", label: "Funding amount" }]} />
       <button className="h-10 rounded-lg border border-white/10 bg-white/[0.07] px-4 text-sm font-medium text-white transition hover:bg-white/[0.11]" type="submit">Apply</button>
     </form>
 

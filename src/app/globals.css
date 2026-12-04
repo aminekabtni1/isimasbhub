@@ -126,6 +126,47 @@
   }
   html {
     @apply font-sans;
+    color-scheme: dark;
+    background: #070707;
+  }
+  :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, select) {
+    @apply border-white/10 bg-zinc-950/80 text-zinc-100 outline-none transition-colors;
+  }
+  :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, select)::placeholder {
+    @apply text-zinc-600 opacity-100;
+  }
+  :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, select):hover:not(:disabled) {
+    @apply border-white/15;
+  }
+  :where(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
+    @apply border-white/25 ring-2 ring-white/10;
+  }
+  :where(input, textarea, select):disabled {
+    @apply cursor-not-allowed border-white/[0.06] bg-white/[0.025] text-zinc-600 opacity-100;
+  }
+  :where(select, option, optgroup) {
+    color-scheme: dark;
+  }
+  option,
+  optgroup {
+    background-color: #0a0a0b;
+    color: #f4f4f5;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: #e4e4e7;
+  }
+  :where(button, a, input, textarea, select, summary):focus-visible {
+    outline: 2px solid rgb(255 255 255 / 0.5);
+    outline-offset: 2px;
+  }
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f4f4f5;
+    box-shadow: 0 0 0 1000px #0a0a0b inset;
+    caret-color: #f4f4f5;
+    transition: background-color 9999s ease-out;
   }
 }
 

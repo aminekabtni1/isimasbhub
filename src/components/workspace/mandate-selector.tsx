@@ -1,8 +1,9 @@
 "use client";
 
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { Select } from "@/components/ui/select";
 import { AccessIndicator } from "@/components/workspace/access-indicator";
 import type { MandateSummary } from "@/lib/auth/authorization";
 
@@ -31,30 +32,24 @@ export function MandateSelector({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label className="relative flex h-10 items-center gap-2 rounded-xl border border-white/[0.09] bg-black/20 pl-3 pr-9 text-sm text-zinc-300 transition hover:border-white/15">
+      <div className="relative flex items-center">
         <CalendarDays className="size-4 text-zinc-500" aria-hidden="true" />
-        <span className="sr-only">Mandate</span>
-        <select
+        <Select
+          ariaLabel="Mandate"
           value={selectedId}
-          onChange={(event) => {
+          onValueChange={(value) => {
             const next = new URLSearchParams(searchParams.toString());
-            next.set("mandate", event.target.value);
+            next.set("mandate", value);
             next.delete("q");
             router.replace(`${pathname}?${next.toString()}`);
           }}
-          className="appearance-none bg-transparent pr-1 font-medium text-zinc-200 outline-none"
-        >
-          {mandates.map((mandate) => (
-            <option key={mandate.id} value={mandate.id} className="bg-zinc-950 text-zinc-100">
-              {mandate.name}{mandate.status === "archived" ? " · Archived" : ""}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          className="pointer-events-none absolute right-3 size-3.5 text-zinc-500"
-          aria-hidden="true"
+          className="ml-2 min-w-40 pl-3 font-medium"
+          options={mandates.map((mandate) => ({
+            value: mandate.id,
+            label: `${mandate.name}${mandate.status === "archived" ? " · Archived" : ""}`,
+          }))}
         />
-      </label>
+      </div>
       {selectedMandate?.status === "archived" ? <AccessIndicator kind="archived" /> : null}
     </div>
   );
